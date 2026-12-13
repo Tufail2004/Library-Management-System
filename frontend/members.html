@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Members | Library Management System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <div class="brand">LMS <small>LIBRARY</small></div>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="books.html">Books</a>
+    <a href="seats.html">Seats</a>
+    <a href="issue.html">Issue &amp; Return</a>
+    <a href="members.html" class="active">Members</a>
+    <a href="fines.html">Fines &amp; Reports</a>
+    <button class="linklike" type="button" onclick="logout()">Logout</button>
+    <div class="who" id="whoBox"></div>
+  </nav>
+
+  <main>
+    <div class="page-head">
+      <h1>Members</h1>
+      <p>Add members, and tap a member to see their issued books, fines and QR card.</p>
+    </div>
+
+    <section class="card">
+      <h2>Add a member</h2>
+      <form onsubmit="event.preventDefault(); addMember();">
+        <div class="form-row">
+          <div>
+            <label for="name">Name</label>
+            <input type="text" id="name" placeholder="Member name" required>
+          </div>
+          <div>
+            <label for="memberId">Member ID</label>
+            <input type="text" id="memberId" placeholder="e.g. LIB-101 (leave empty for auto)">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="member@example.com">
+          </div>
+          <div>
+            <label for="phone">Phone</label>
+            <input type="text" id="phone" placeholder="Phone number">
+          </div>
+        </div>
+        <button type="submit">Add Member</button>
+      </form>
+      <p class="form-message" id="memberMessage" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>All members</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Member ID</th><th>Email</th><th>Phone</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody id="membersRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Member details popup: issued books, fines and QR card -->
+  <div class="modal" id="memberModal">
+    <div class="modal-box">
+      <h2 id="modalName"></h2>
+      <p id="modalMeta" style="color: var(--muted);"></p>
+      <div class="qr-box">
+        <div id="memberQr"></div>
+        <small id="memberQrText"></small>
+      </div>
+      <h3>Issued books</h3>
+      <div id="modalIssued"><p style="color: var(--muted);">None issued right now.</p></div>
+      <p id="modalFines"></p>
+      <button class="gold" type="button" onclick="closeModal('memberModal')">Close</button>
+      <button type="button" onclick="editFromModal()">Edit this member</button>
+      <button class="danger" type="button" onclick="removeFromModal()">Remove member</button>
+    </div>
+  </div>
+
+  <!-- Edit member popup -->
+  <div class="modal" id="editModal">
+    <div class="modal-box">
+      <h2>Edit member</h2>
+      <form onsubmit="event.preventDefault(); saveEdit();">
+        <label for="editName">Name</label>
+        <input type="text" id="editName" required>
+        <label for="editEmail">Email</label>
+        <input type="email" id="editEmail">
+        <label for="editPhone">Phone</label>
+        <input type="text" id="editPhone">
+        <button type="submit">Save changes</button>
+        <button class="ghost" type="button" onclick="closeModal('editModal')">Cancel</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="auth.js"></script>
+  <script src="members.js"></script>
+  <script>if (protectPage()) loadMembers();</script>
+</body>
+</html>

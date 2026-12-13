@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard | Library Management System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <div class="brand">LMS <small>LIBRARY</small></div>
+    <a href="dashboard.html" class="active">Dashboard</a>
+    <a href="books.html">Books</a>
+    <a href="seats.html">Seats</a>
+    <a href="issue.html">Issue &amp; Return</a>
+    <a href="members.html">Members</a>
+    <a href="fines.html">Fines &amp; Reports</a>
+    <button class="linklike" type="button" onclick="logout()">Logout</button>
+    <div class="who" id="whoBox"></div>
+  </nav>
+
+  <main>
+    <div class="page-head">
+      <h1>Dashboard</h1>
+      <p>Your library at a glance. Tap a card to open that section.</p>
+    </div>
+
+    <div class="stats stock-stats">
+      <button class="stat" type="button" onclick="go('books.html')">
+        <div class="num" id="totalBooks">0</div>
+        <div class="label">Total book titles</div>
+      </button>
+      <button class="stat" type="button" onclick="go('books.html')">
+        <div class="num" id="totalCopies">0</div>
+        <div class="label">Total copies</div>
+      </button>
+      <button class="stat" type="button" onclick="go('issue.html')">
+        <div class="num" id="issuedNow">0</div>
+        <div class="label">Copies out</div>
+      </button>
+      <button class="stat" type="button" onclick="go('books.html')">
+        <div class="num" id="copiesAvailable">0</div>
+        <div class="label">Copies available</div>
+      </button>
+      <button class="stat" type="button" onclick="go('books.html?stock=out')">
+        <div class="num" id="outOfStockBooks">0</div>
+        <div class="label">Out of stock books</div>
+      </button>
+      <button class="stat" type="button" onclick="go('issue.html')">
+        <div class="num" id="overdueCount">0</div>
+        <div class="label">Overdue books</div>
+        <div class="sub" id="overdueSub"></div>
+      </button>
+    </div>
+
+    <h2>Seat admissions</h2>
+    <div class="stats seat-stats">
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatTotalAdmissions">0</div><div class="label">Total admissions</div></button>
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatBookedNow">0</div><div class="label">Chairs booked now</div></button>
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatFreeNow">100</div><div class="label">Chairs free now</div></button>
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatSittingNow">0</div><div class="label">Sitting now</div></button>
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatIncome">Rs.0</div><div class="label">This month admission income</div></button>
+      <button class="stat" type="button" onclick="go('seats.html')"><div class="num" id="seatPending">Rs.0</div><div class="label">Payment pending</div></button>
+    </div>
+
+    <section class="card">
+      <h2>Admissions expiring soon</h2>
+      <div id="seatExpiring"><p style="color: var(--muted);">Loading…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Needs attention</h2>
+      <p style="color: var(--muted);">Low stock, books with no copies left, and overdue returns.</p>
+      <div id="attentionList"><p style="color: var(--muted);">Loading…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Recently issued</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Book</th><th>Member</th><th>Issued on</th><th>Due date</th><th>Status</th></tr></thead>
+          <tbody id="recentRows"></tbody>
+        </table>
+      </div>
+      <p class="form-message" id="dashMessage" role="status"></p>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script src="dashboard.js"></script>
+  <script>if (protectPage()) loadDashboard();</script>
+</body>
+</html>

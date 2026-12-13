@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fines &amp; Reports | Library Management System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="sidebar">
+    <div class="brand">LMS <small>LIBRARY</small></div>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="books.html">Books</a>
+    <a href="seats.html">Seats</a>
+    <a href="issue.html">Issue &amp; Return</a>
+    <a href="members.html">Members</a>
+    <a href="fines.html" class="active">Fines &amp; Reports</a>
+    <button class="linklike" type="button" onclick="logout()">Logout</button>
+    <div class="who" id="whoBox"></div>
+  </nav>
+
+  <main>
+    <div class="page-head">
+      <h1>Fines &amp; Reports</h1>
+      <p>Fines collected and pending, most-issued books, and top readers.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="fineCollected">₹0</div><div class="label">Fines collected</div></div>
+      <div class="stat"><div class="num" id="finePending">₹0</div><div class="label">Fines pending</div></div>
+      <div class="stat"><div class="num" id="fineReturns">0</div><div class="label">Returns done</div></div>
+      <div class="stat"><div class="num" id="overdueNow">0</div><div class="label">Overdue right now</div></div>
+    </div>
+
+    <section class="card">
+      <h2>Who owes what</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Member</th><th>Book</th><th>Due date</th><th>Days late</th><th>Fine</th><th>Status</th></tr></thead>
+          <tbody id="fineRows"></tbody>
+        </table>
+      </div>
+      <p class="form-message" id="fineMessage" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Most-issued books</h2>
+      <div id="topBooks"><p style="color: var(--muted);">Loading…</p></div>
+    </section>
+
+    <section class="card">
+      <h2>Top readers</h2>
+      <div id="topReaders"><p style="color: var(--muted);">Loading…</p></div>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script src="fines.js"></script>
+  <script>if (protectPage()) loadFines();</script>
+</body>
+</html>
