@@ -1,4 +1,3 @@
-// sample data for the library, run with: npm run seed
 const mongoose = require("mongoose");
 require("dotenv").config();
 const Book = require("./models/Book");

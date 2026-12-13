@@ -1,9 +1,5 @@
-// Shared login code for every page.
-// CHANGE THIS ONE LINE when the backend is live on Render:
-// put your Render URL here, e.g. "https://your-library-backend.onrender.com/api"
 var API_BASE = window.API_BASE || "http://localhost:5000/api";
 
-// send request with token
 async function apiRequest(path, options) {
   options = options || {};
   options.headers = options.headers || {};
@@ -16,7 +12,6 @@ async function apiRequest(path, options) {
   return data;
 }
 
-// show a message on the page
 function showMessage(id, text, isError) {
   var node = document.getElementById(id);
   if (!node) return;
@@ -24,7 +19,6 @@ function showMessage(id, text, isError) {
   node.className = "form-message " + (isError ? "error" : "ok");
 }
 
-// register a new account
 async function register() {
   var username = document.getElementById("regUser").value.trim();
   var password = document.getElementById("regPass").value;
@@ -42,7 +36,6 @@ async function register() {
   }
 }
 
-// login and save the token
 async function login() {
   var username = document.getElementById("username").value.trim();
   var password = document.getElementById("password").value;
@@ -62,7 +55,6 @@ async function login() {
   }
 }
 
-// logout
 function logout() {
   ["loggedIn", "token", "username", "role"].forEach(function (key) {
     localStorage.removeItem(key);
@@ -70,7 +62,6 @@ function logout() {
   window.location.href = "login.html";
 }
 
-// stop the page if nobody is logged in
 function protectPage(requiredRole) {
   var loggedIn = localStorage.getItem("loggedIn") === "true" && Boolean(localStorage.getItem("token"));
   if (!loggedIn) { window.location.href = "login.html"; return false; }
@@ -84,14 +75,10 @@ function protectPage(requiredRole) {
   return true;
 }
 
-// go to another page
 function go(url) { window.location.href = url; }
 
-// open and close popup
 function openModal(id) { document.getElementById(id).classList.add("open"); }
 function closeModal(id) { document.getElementById(id).classList.remove("open"); }
-
-// short date
 function shortDate(value) {
   if (!value) return "";
   return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

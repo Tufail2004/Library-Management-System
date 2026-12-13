@@ -1,6 +1,3 @@
-// issue and return page, with QR scan
-// CHANGE THIS ONE LINE when the backend is live on Render:
-// put your Render URL here, e.g. "https://your-library-backend.onrender.com/api"
 var API_BASE = window.API_BASE || "http://localhost:5000/api";
 
 var allBooks = [];
@@ -68,7 +65,6 @@ async function loadActive() {
   });
 }
 
-// issue form
 document.getElementById("issueForm").addEventListener("submit", function (event) {
   event.preventDefault();
   issueBook();
@@ -90,7 +86,6 @@ async function issueBook() {
   }
 }
 
-// issue a book, used by the form and the scanner
 async function doIssue(bookId, memberId) {
   try {
     var saved = await apiRequest("/issues", { method: "POST", body: JSON.stringify({ bookId: bookId, memberId: memberId }) });
@@ -112,7 +107,6 @@ async function doIssue(bookId, memberId) {
   }
 }
 
-// return a book
 async function returnBook(issueId) {
   try {
     var saved = await apiRequest("/issues/" + issueId + "/return", { method: "POST", body: JSON.stringify({}) });
@@ -139,7 +133,6 @@ function openScanner(mode) {
   startCamera();
 }
 
-// camera scan
 async function startCamera() {
   var video = document.getElementById("scanVideo");
   try {
@@ -184,14 +177,12 @@ function closeScanner() {
   closeModal("scanModal");
 }
 
-// type a code by hand
 function useManualCode() {
   var code = document.getElementById("manualCode").value.trim();
   if (!code) { document.getElementById("scanMessage").textContent = "Please type a code first."; return; }
   handleScanned(code);
 }
 
-// demo scan, no camera needed
 function demoScan() {
   var book = allBooks.find(function (b) { return b.availableCopies > 0; }) || allBooks[0];
   if (!book) { document.getElementById("scanMessage").textContent = "No books to demo with."; return; }
@@ -204,7 +195,6 @@ function demoScan() {
   if (member) handleScanned("LIBMS:MEMBER:" + member._id);
 }
 
-// what is this code?
 function handleScanned(text) {
   var book = null;
   var member = null;

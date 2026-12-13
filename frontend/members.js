@@ -1,6 +1,3 @@
-// members page
-// CHANGE THIS ONE LINE when the backend is live on Render:
-// put your Render URL here, e.g. "https://your-library-backend.onrender.com/api"
 var API_BASE = window.API_BASE || "http://localhost:5000/api";
 
 var allMembers = [];
@@ -88,7 +85,6 @@ function removeFromModal() {
   removeMember(currentMember);
 }
 
-// member details popup
 async function openMember(member) {
   currentMember = member;
   document.getElementById("modalName").textContent = member.name;

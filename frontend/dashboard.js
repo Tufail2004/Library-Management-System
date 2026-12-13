@@ -1,6 +1,3 @@
-// dashboard page
-// CHANGE THIS ONE LINE when the backend is live on Render:
-// put your Render URL here, e.g. "https://your-library-backend.onrender.com/api"
 var API_BASE = window.API_BASE || "http://localhost:5000/api";
 
 async function loadDashboard() {
@@ -49,7 +46,6 @@ function renderSeatExpiring(bookings) {
   });
 }
 
-// overdue first, then due today
 function renderAttention(books, overdue, issues) {
   var box = document.getElementById("attentionList");
   box.innerHTML = "";
@@ -85,7 +81,6 @@ function attentionButton(text, url) {
   return btn;
 }
 
-// newest 8 issues
 function renderRecent(issues) {
   var body = document.getElementById("recentRows");
   body.innerHTML = "";

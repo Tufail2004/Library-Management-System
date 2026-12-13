@@ -1,4 +1,3 @@
-// check the login token on protected routes
 const jwt = require("jsonwebtoken");
 
 function protect(req, res, next) {

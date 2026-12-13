@@ -114,7 +114,6 @@ router.post("/", protect, async (req, res) => {
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + 14);
 
-    // Reserve one copy atomically so two requests cannot take the last copy.
     const reserved = await Book.findOneAndUpdate(
       {
         _id: book._id,

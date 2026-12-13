@@ -1,6 +1,3 @@
-// fines and reports page
-// CHANGE THIS ONE LINE when the backend is live on Render:
-// put your Render URL here, e.g. "https://your-library-backend.onrender.com/api"
 var API_BASE = window.API_BASE || "http://localhost:5000/api";
 
 async function loadFines() {
