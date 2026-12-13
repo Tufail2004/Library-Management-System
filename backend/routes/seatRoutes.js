@@ -133,13 +133,19 @@ async function withSeatLock(work) {
     { upsert: true, new: true }
   ).catch(function () { return null; });
   let lock = null;
-  while (!lock) {
+  const stopWaiting = Date.now() + 5000;
+  while (!lock && Date.now() < stopWaiting) {
     lock = await SeatLock.findOneAndUpdate(
       { _id: key, lockedUntil: { $lt: new Date() } },
       { $set: { lockedUntil: new Date(Date.now() + 120000) } },
       { new: true }
     );
-    if (!lock) await new Promise(function (resolve) { setTimeout(resolve, 50); });
+    if (!lock) await new Promise(function (resolve) { setTimeout(resolve, 100); });
+  }
+  if (!lock) {
+    const error = new Error("Seat booking is busy. Please try again.");
+    error.status = 409;
+    throw error;
   }
   try {
     return await work();
@@ -270,7 +276,7 @@ router.get("/map", protect, async (req, res) => {
     if (timeMinutes(time) === null) return res.status(400).json({ message: "Choose a valid time" });
     res.json(await makeMap(time, date));
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -284,7 +290,7 @@ router.get("/available", protect, async (req, res) => {
     const endDate = req.query.planType === "trial" ? startDate : addMonth(startDate);
     res.json({ freeChairs: await freeChairs(startTime, endTime(startTime, plan.hours), startDate, endDate) });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -305,7 +311,7 @@ router.get("/bookings", protect, async (req, res) => {
     const bookings = await SeatBooking.find(filter).sort({ endDate: 1, chairNo: 1 });
     res.json(bookings);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -375,7 +381,7 @@ router.post("/bookings", protect, async (req, res) => {
       return res.json(booking);
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -399,7 +405,7 @@ router.post("/bookings/:id/renew", protect, async (req, res) => {
       return res.json(booking);
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -421,7 +427,7 @@ router.post("/bookings/:id/payment", protect, async (req, res) => {
     await booking.save();
     res.json(booking);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -443,7 +449,7 @@ router.post("/bookings/:id/pause", protect, async (req, res) => {
       return res.json(booking);
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 
@@ -462,7 +468,7 @@ router.post("/bookings/:id/resume", protect, async (req, res) => {
       return res.json(booking);
     });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(err.status || 500).json({ message: err.message });
   }
 });
 

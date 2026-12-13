@@ -4,10 +4,30 @@ require("dotenv").config();
 const connectDB = require("./config/db");
 
 const app = express();
-app.use(cors());
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
+  .split(",")
+  .map(function (origin) { return origin.trim(); })
+  .filter(Boolean);
+
+app.use(cors({
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.indexOf(origin) !== -1 || /^https?:\/\/localhost(:\d+)?$/.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin is not allowed by CORS"));
+  }
+}));
 app.use(express.json());
 
-connectDB();
+app.use(async function (req, res, next) {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error("MongoDB connection error:", err.message);
+    res.status(503).json({ message: "Database is not available" });
+  }
+});
 
 app.get("/", (req, res) => {
   res.send("Library Management System API is running");

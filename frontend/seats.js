@@ -1,4 +1,4 @@
-var API_BASE = window.API_BASE || "http://localhost:5000/api";
+var API_BASE = window.API_BASE || window.LIBRARY_API_URL || "http://localhost:5000/api";
 
 var seatMembers = [];
 var seatBookings = [];

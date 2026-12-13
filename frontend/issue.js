@@ -1,4 +1,4 @@
-var API_BASE = window.API_BASE || "http://localhost:5000/api";
+var API_BASE = window.API_BASE || window.LIBRARY_API_URL || "http://localhost:5000/api";
 
 var allBooks = [];
 var allMembers = [];
@@ -100,7 +100,7 @@ async function doIssue(bookId, memberId) {
   } catch (error) {
     var message = error.message || "Could not issue this book.";
     if (message === "Failed to fetch") {
-      message = "Cannot reach the backend. Check that it is running at http://localhost:5000 and try again.";
+      message = "Cannot reach the backend. Check that it is running and try again.";
     }
     showMessage("issueMessage", message, true);
     return null;
