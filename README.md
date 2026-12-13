@@ -13,10 +13,14 @@ The server runs at `http://localhost:5000`.
 
 The app has books, members, issue and return, fines, reports, seat bookings, a waiting list and lockers.
 
-## Deploy on Vercel
+## Deploy
 
-Create two Vercel projects from this repository. Set one Root Directory to `frontend` and the other to `backend`.
+The frontend is plain HTML and JavaScript. It uses the backend URL in `frontend/config.js`; the current default is `https://library-management-system-ojbi.onrender.com/api`. If the backend URL changes, update that value and redeploy the frontend. `LIBRARY_API_URL` can override it only when exposed as a browser `window` variable; a hosting dashboard environment variable is not automatically exposed to this static frontend.
 
-In the backend project, add `MONGO_URI`, `JWT_SECRET`, and `FRONTEND_ORIGINS` in Vercel's environment settings. `FRONTEND_ORIGINS` should contain the full deployed frontend origin, such as `https://your-app.vercel.app`. Add `http://localhost:5500` too if you use that address for local development.
+Deploy the `frontend` directory as a static site (for example, on Vercel). In the backend service's environment settings, add:
 
-In the frontend project's settings, add `LIBRARY_API_URL` with the backend URL followed by `/api`, such as `https://your-api.vercel.app/api`. The local default is `http://localhost:5000/api`.
+- `MONGO_URI`: the MongoDB Atlas application connection string (`mongodb+srv://...`).
+- `JWT_SECRET`: a long, random secret for signing authentication tokens.
+- `FRONTEND_ORIGINS`: the full origin of the deployed frontend, for example `https://your-app.vercel.app`, without a trailing slash. Use commas to separate multiple origins.
+
+Render sets `PORT` automatically. In MongoDB Atlas, add the backend service's outbound IP ranges to the project's **Network Access** IP access list. In Render, find these under the service's **Connect → Outbound** tab.

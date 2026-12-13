@@ -1,1 +1,1 @@
-window.API_BASE = window.API_BASE || window.LIBRARY_API_URL || "http://localhost:5000/api";
+window.API_BASE = window.API_BASE || window.LIBRARY_API_URL || "https://library-management-system-ojbi.onrender.com/api";
