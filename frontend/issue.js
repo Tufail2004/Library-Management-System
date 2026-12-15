@@ -44,7 +44,7 @@ async function loadActive() {
   var body = document.getElementById("activeRows");
   body.innerHTML = "";
   if (!activeIssues.length) {
-    body.innerHTML = "<tr><td colspan='6' style='color: var(--muted);'>No books out right now.</td></tr>";
+    body.innerHTML = "<tr><td colspan='6' class='text-[var(--muted)]'>No books out right now.</td></tr>";
     return;
   }
   activeIssues.forEach(function (i) {

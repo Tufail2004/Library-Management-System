@@ -35,7 +35,7 @@ function renderBooks(list) {
   var body = document.getElementById("booksRows");
   body.innerHTML = "";
   if (!list.length) {
-    body.innerHTML = "<tr><td colspan='7' style='color: var(--muted);'>No books found.</td></tr>";
+    body.innerHTML = "<tr><td colspan='7' class='text-[var(--muted)]'>No books found.</td></tr>";
     return;
   }
 
