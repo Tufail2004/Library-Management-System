@@ -1,6 +1,6 @@
 # Library Management System
 
-A library app made with HTML, Tailwind CSS, JavaScript, Node.js, Express and MongoDB.
+A library app made with HTML, CSS, JavaScript, Node.js, Express and MongoDB.
 
 ## Run it
 
@@ -24,16 +24,3 @@ Deploy the `frontend` directory as a static site (for example, on Vercel). In th
 - `FRONTEND_ORIGINS`: the full origin of the deployed frontend, for example `https://your-app.vercel.app`, without a trailing slash. Use commas to separate multiple origins.
 
 Render sets `PORT` automatically. In MongoDB Atlas, add the backend service's outbound IP ranges to the project's **Network Access** IP access list. In Render, find these under the service's **Connect → Outbound** tab.
-
-## Frontend styling (Tailwind CSS)
-
-The frontend uses the [Tailwind CSS v4 CLI](https://tailwindcss.com/docs/installation/tailwind-cli). From `frontend`, run:
-
-```sh
-npm ci
-npm run build
-```
-
-Edit `frontend/styles/style.css` for app components and `frontend/styles/login.css` for login/register components. Shared components use Tailwind `@apply`; you can also add utility classes directly to HTML and JavaScript templates. Both builds scan these templates. Preflight is omitted to retain the existing browser defaults and layout.
-
-Use `npm run watch` while editing app styles, or `npm run watch:login` for authentication styles. Rebuild both with `npm run build` before deploying. The generated `style.css` and `login.css` are committed so the frontend still works as a static site without a CDN or runtime compiler. Do not edit the generated files directly.

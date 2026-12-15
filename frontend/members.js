@@ -16,7 +16,7 @@ function renderMembers(list) {
   var body = document.getElementById("membersRows");
   body.innerHTML = "";
   if (!list.length) {
-    body.innerHTML = "<tr><td colspan='6' class='text-[var(--muted)]'>No members yet.</td></tr>";
+    body.innerHTML = "<tr><td colspan='6' style='color: var(--muted);'>No members yet.</td></tr>";
     return;
   }
   list.forEach(function (member) {
@@ -104,7 +104,7 @@ async function openMember(member) {
     var box = document.getElementById("modalIssued");
     box.innerHTML = "";
     if (!detail.issuedBooks.length) {
-      box.innerHTML = "<p class='text-[var(--muted)]'>None issued right now.</p>";
+      box.innerHTML = "<p style='color: var(--muted);'>None issued right now.</p>";
     }
     detail.issuedBooks.forEach(function (i) {
       var p = document.createElement("p");

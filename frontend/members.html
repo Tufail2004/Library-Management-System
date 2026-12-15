@@ -68,13 +68,13 @@
   <div class="modal" id="memberModal">
     <div class="modal-box">
       <h2 id="modalName"></h2>
-      <p id="modalMeta" class="text-[var(--muted)]"></p>
+      <p id="modalMeta" style="color: var(--muted);"></p>
       <div class="qr-box">
         <div id="memberQr"></div>
         <small id="memberQrText"></small>
       </div>
       <h3>Issued books</h3>
-      <div id="modalIssued"><p class="text-[var(--muted)]">None issued right now.</p></div>
+      <div id="modalIssued"><p style="color: var(--muted);">None issued right now.</p></div>
       <p id="modalFines"></p>
       <button class="gold" type="button" onclick="closeModal('memberModal')">Close</button>
       <button type="button" onclick="editFromModal()">Edit this member</button>

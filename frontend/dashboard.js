@@ -36,7 +36,7 @@ function renderSeatExpiring(bookings) {
   var box = document.getElementById("seatExpiring");
   box.innerHTML = "";
   if (!bookings.length) {
-    box.innerHTML = "<p class='text-[var(--muted)]'>No admissions are expiring in the next 3 days.</p>";
+    box.innerHTML = "<p style='color: var(--muted);'>No admissions are expiring in the next 3 days.</p>";
     return;
   }
   bookings.forEach(function (booking) {
@@ -56,7 +56,7 @@ function renderAttention(books, overdue, issues) {
 
   var stockNeedsHelp = books.filter(function (book) { return book.availableCopies <= 2; });
   if (!overdue.length && !dueToday.length && !stockNeedsHelp.length) {
-    box.innerHTML = "<p class='text-[var(--muted)]'>Nothing needs attention today. Good job!</p>";
+    box.innerHTML = "<p style='color: var(--muted);'>Nothing needs attention today. Good job!</p>";
     return;
   }
   stockNeedsHelp.forEach(function (book) {
@@ -92,5 +92,5 @@ function renderRecent(issues) {
       "<span class='pill " + (status === "Overdue" ? "overdue" : "ok") + "'>" + status + "</span></td>";
     body.appendChild(row);
   });
-  if (!issues.length) body.innerHTML = "<tr><td colspan='5' class='text-[var(--muted)]'>No books issued right now.</td></tr>";
+  if (!issues.length) body.innerHTML = "<tr><td colspan='5' style='color: var(--muted);'>No books issued right now.</td></tr>";
 }

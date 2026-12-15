@@ -13,7 +13,7 @@ async function loadFines() {
     var body = document.getElementById("fineRows");
     body.innerHTML = "";
     if (!fines.list.length) {
-      body.innerHTML = "<tr><td colspan='6' class='text-[var(--muted)]'>No fines right now.</td></tr>";
+      body.innerHTML = "<tr><td colspan='6' style='color: var(--muted);'>No fines right now.</td></tr>";
     }
     fines.list.forEach(function (f) {
       var row = document.createElement("tr");
@@ -35,7 +35,7 @@ function renderRanking(id, list, labelFn) {
   var box = document.getElementById(id);
   box.innerHTML = "";
   if (!list.length) {
-    box.innerHTML = "<p class='text-[var(--muted)]'>Not enough data yet.</p>";
+    box.innerHTML = "<p style='color: var(--muted);'>Not enough data yet.</p>";
     return;
   }
   var ol = document.createElement("ol");
