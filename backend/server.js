@@ -4,7 +4,8 @@ require("dotenv").config();
 const connectDB = require("./config/db");
 
 const app = express();
-const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
+const defaultFrontendOrigin = "https://library-management-system-frontend-beta-bice.vercel.app";
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || defaultFrontendOrigin)
   .split(",")
   .map(function (origin) { return origin.trim(); })
   .filter(Boolean);

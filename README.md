@@ -21,6 +21,6 @@ Deploy the `frontend` directory as a static site (for example, on Vercel). In th
 
 - `MONGO_URI`: the MongoDB Atlas application connection string (`mongodb+srv://...`).
 - `JWT_SECRET`: a long, random secret for signing authentication tokens.
-- `FRONTEND_ORIGINS`: the full origin of the deployed frontend, for example `https://your-app.vercel.app`, without a trailing slash. Use commas to separate multiple origins.
+- Set `FRONTEND_ORIGINS=https://library-management-system-frontend-beta-bice.vercel.app` in Render and redeploy the backend. If other sites use this API, keep their origins in the same comma-separated value. Enter each origin without a path or trailing slash. An explicit list overrides the default Vercel origin.
 
 Render sets `PORT` automatically. In MongoDB Atlas, add the backend service's outbound IP ranges to the project's **Network Access** IP access list. In Render, find these under the service's **Connect → Outbound** tab.
