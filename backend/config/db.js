@@ -6,13 +6,18 @@ async function connectDB() {
   if (mongoose.connection.readyState === 1) return;
   if (connectPromise) return connectPromise;
 
-  const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/libraryDB";
-  connectPromise = mongoose.connect(uri).then(function () {
-    console.log("MongoDB connected");
-  }).catch(function (err) {
-    connectPromise = null;
-    throw err;
-  });
+  const uri = process.env.MONGO_URI;
+  if (!uri) throw new Error("Missing configuration");
+  connectPromise = mongoose
+    .connect(uri, {
+      serverSelectionTimeoutMS: 5000,
+      maxPoolSize: 10,
+      autoIndex: false,
+      autoCreate: false,
+    })
+    .finally(() => {
+      connectPromise = null;
+    });
 
   return connectPromise;
 }

@@ -1,85 +1,84 @@
-const express = require("express");
+const crypto = require("node:crypto");
 const Member = require("../models/Member");
 const Issue = require("../models/Issue");
-const protect = require("../middleware/auth");
-
-const router = express.Router();
-
-// all members
-router.get("/", protect, async (req, res) => {
-  try {
-    const members = await Member.find().sort({ name: 1 });
-    res.json(members);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+const Booking = require("../models/SeatBooking");
+const {
+  check,
+  found,
+  list,
+  str,
+  search,
+  router,
+  transaction,
+} = require("../services/common");
+const { audit } = require("../models/Operations");
+const { day, date } = require("../services/dates");
+const { visible } = require("../services/inventory");
+const { loanView, loanStages } = require("../services/loans");
+const r = router();
+function memberNumber() {
+  return "LIB-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+}
+r.get("/", (req) => {
+  const today = day(new Date(), req.settings.timeZone);
+  const inactive = { $or: [{ inactive: true }, { expiry: { $gt: "", $lt: today } }] };
+  const filter = { ...visible, ...search(req.query.q, ["name", "memberId", "email", "phone"]) };
+  if (req.query.status === "active") filter.$nor = [inactive];
+  if (req.query.status === "inactive") filter.$and = [inactive];
+  return list(Member, filter, req.query, ["name", "memberId", "joinedDate", "expiry"], "-changes");
 });
-
-// one member with their issued books and fines
-router.get("/:id", protect, async (req, res) => {
-  try {
-    const member = await Member.findById(req.params.id);
-    if (!member) return res.status(404).json({ message: "Member not found" });
-
-    const issuedBooks = await Issue.find({ member: member._id, status: { $in: ["active", "overdue"] } });
-    let totalFinePending = 0;
-    issuedBooks.forEach(function (i) { totalFinePending += i.fine || 0; });
-
-    res.json({ member, issuedBooks, totalFinePending });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// add a member, memberId is made for you if you leave it empty
-router.post("/", protect, async (req, res) => {
-  try {
-    let memberId = req.body.memberId;
-    if (!memberId) {
-      const count = await Member.countDocuments();
-      memberId = "LIB-" + (101 + count);
-    }
-    const member = new Member({
-      name: req.body.name,
-      memberId: memberId,
-      email: req.body.email || "",
-      phone: req.body.phone || ""
-    });
+async function profile(id) {
+  const member = found(await Member.findById(id));
+  const issuedBooks = await Issue.find({ member: id, returnDate: null });
+  const [total] = await Issue.aggregate([
+    { $match: { member: member._id } },
+    ...loanStages(),
+    { $group: { _id: null, pending: { $sum: "$balance" } } },
+  ]);
+  return {
+    member,
+    issuedBooks: issuedBooks.map((i) => loanView(i)),
+    totalFinePending: (total?.pending || 0) / 100,
+  };
+}
+r.get("/:id", (req) => profile(req.params.id));
+async function save(req) {
+  const b = req.body;
+  const member = req.params.id
+    ? found(await Member.findOne({ _id: req.params.id, ...visible }))
+    : new Member({ memberId: str(b.memberId, 80) || memberNumber() });
+  for (const name of ["name", "email", "phone", "address", "course", "expiry", "photo", "emergency"])
+    if (name in b) member[name] = str(b[name], name === "photo" ? 1000 : 250, name === "name");
+  if (b.joinedDate) member.joinedDate = date(b.joinedDate);
+  if (member.expiry) date(member.expiry);
+  if ("inactive" in b) member.inactive = String(b.inactive) === "true";
+  check(!member.photo || /^https:\/\//.test(member.photo), "Use an HTTPS photo URL");
+  check(!member.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email), "Invalid email");
+  await member.save();
+  await audit(req, req.params.id ? "Member updated" : "Member registered", member.id);
+  return member;
+}
+r.post("/", (req) => transaction(() => save(req)));
+r.put("/:id", (req) => transaction(() => save(req)));
+r.delete("/:id", (req) =>
+  transaction(async () => {
+    const member = found(await Member.findById(req.params.id));
+    check(
+      !(await Issue.exists({ member: member._id, returnDate: null })) &&
+        !(await Booking.exists({ member: member._id, status: { $in: ["active", "paused"] } })),
+      "Close active loans and admissions first",
+      409
+    );
+    member.archived = true;
     await member.save();
-    res.json(member);
-  } catch (err) {
-    if (err.code === 11000) {
-      return res.status(400).json({ message: "This member ID already exists" });
-    }
-    res.status(500).json({ message: err.message });
-  }
+    await audit(req, "Member archived", member.id);
+  })
+);
+r.get("/:id/history", async (req) => {
+  const m = found(await Member.findById(req.params.id));
+  check(["loans", "bookings", "attendance", "transactions", "fines"].includes(req.query.kind));
+  return require("./reports").report(req, m._id);
 });
-
-// edit a member
-router.put("/:id", protect, async (req, res) => {
-  try {
-    const member = await Member.findById(req.params.id);
-    if (!member) return res.status(404).json({ message: "Member not found" });
-    member.name = req.body.name || member.name;
-    member.email = req.body.email || member.email;
-    member.phone = req.body.phone || member.phone;
-    await member.save();
-    res.json(member);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// remove a member (only when they have no books out)
-router.delete("/:id", protect, async (req, res) => {
-  try {
-    const out = await Issue.findOne({ member: req.params.id, status: { $in: ["active", "overdue"] } });
-    if (out) return res.status(400).json({ message: "Cannot remove, this member has books out" });
-    await Member.findByIdAndDelete(req.params.id);
-    res.json({ message: "Member removed" });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-module.exports = router;
+module.exports = r;
+module.exports.profile = profile;
+module.exports.memberNumber = memberNumber;

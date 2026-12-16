@@ -1,166 +1,253 @@
-var API_BASE = window.API_BASE || window.LIBRARY_API_URL || "http://localhost:5000/api";
-
-var allBooks = [];
-var currentBook = null;
-
-async function loadBooks() {
-  try {
-    allBooks = await apiRequest("/books");
-    var startFilter = new URLSearchParams(window.location.search).get("stock");
-    if (["in", "low", "out"].indexOf(startFilter) !== -1) {
-      document.getElementById("stockFilter").value = startFilter;
+const bookFields = {
+  title: "Title",
+  author: "Author",
+  isbn: "ISBN",
+  category: "Category",
+  publisher: "Publisher",
+  edition: "Edition",
+  year: "Publication year",
+  language: "Language",
+  rack: "Rack",
+  shelf: "Shelf",
+  purchaseDate: "Purchase date",
+  purchasePrice: "Price in INR",
+  condition: "Condition",
+  cover: "Cover image URL",
+  coverColour: "Cover colour",
+  totalCopies: "Total copies",
+};
+const bookKeys = Object.keys(bookFields);
+const bookValue = (b, key) =>
+  key === "purchasePrice" && b.purchasePaise != null ? b.purchasePaise / 100 : b[key];
+let catalogue;
+function editBook(b = {}) {
+  const fields = bookKeys.map((key) => {
+    const type =
+      {
+        year: "number",
+        totalCopies: "number",
+        purchasePrice: "number",
+        purchaseDate: "date",
+        cover: "url",
+        coverColour: "color",
+      }[key] || "text";
+    return field(
+      key,
+      bookFields[key],
+      type,
+      bookValue(b, key) ?? ({ totalCopies: 1, coverColour: "#2e4a3b" }[key] || ""),
+      ["title", "author", "isbn", "totalCopies"].includes(key)
+    );
+  });
+  ask(
+    b._id ? "Edit book" : "Add book",
+    [
+      grid(...fields),
+      b._id ? el("small", "", "Reducing stock retires the newest available copies.") : null,
+    ],
+    "Save book",
+    async (data) => {
+      await send("/books" + (b._id ? "/" + b._id : ""), data, b._id ? "PUT" : "POST");
+      const category = $("select[name=category]");
+      if (data.category && category && ![...category.options].some((c) => c.value === data.category))
+        category.add(new Option(data.category, data.category));
+      await catalogue.load();
+      toast("Book saved.");
     }
-    filterBooks();
-  } catch (error) {
-    showMessage("bookMessage", error.message, true);
+  );
+}
+async function labels(b, copies) {
+  const barcode = (await import("./barcode.mjs")).default;
+  const sheet = el("div", "labels");
+  for (const item of copies) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    barcode(svg, item.code, { format: "CODE128", width: 2, height: 70, fontSize: 20, margin: 18 });
+    sheet.append(el("div", "", b.title, svg));
   }
+  printPage("Copy labels", sheet);
 }
-
-function filterBooks() {
-  var search = document.getElementById("search").value.trim().toLowerCase();
-  var status = document.getElementById("stockFilter").value;
-  var list = allBooks.filter(function (book) {
-    var found = (book.title + " " + book.author + " " + book.isbn).toLowerCase().indexOf(search) !== -1;
-    var stock = book.availableCopies === 0 ? "out" : (book.availableCopies <= 2 ? "low" : "in");
-    return found && (status === "all" || stock === status);
-  });
-  renderBooks(list);
-}
-
-function searchBooks() {
-  filterBooks();
-}
-
-function renderBooks(list) {
-  var body = document.getElementById("booksRows");
-  body.innerHTML = "";
-  if (!list.length) {
-    body.innerHTML = "<tr><td colspan='7' style='color: var(--muted);'>No books found.</td></tr>";
-    return;
+async function openBook(id) {
+  const b = await apiRequest("/books/" + id);
+  const copies = b.copies.filter((c) => c.status !== "Retired");
+  const qr = await qrCode("LIBMS:BOOK:" + b._id + ":" + b.isbn);
+  const details = el("dl");
+  for (const k of bookKeys) {
+    const v = bookValue(b, k);
+    if (v != null && v !== "" && !["cover", "coverColour", "title"].includes(k))
+      details.append(el("dt", "", bookFields[k]), el("dd", "", k === "purchasePrice" ? inr(v) : v));
   }
-
-  list.forEach(function (book) {
-    var out = book.totalCopies - book.availableCopies;
-    var status = book.availableCopies === 0
-      ? "<span class='pill out-stock'>Out of Stock</span>"
-      : (book.availableCopies <= 2
-        ? "<span class='pill low-stock'>Low Stock</span>"
-        : "<span class='pill ok'>In Stock</span>");
-    var row = document.createElement("tr");
-    var dot = "<span style='display:inline-block;width:12px;height:12px;border-radius:50%;background:" +
-      (book.coverColour || "#2E4A3B") + ";margin-right:6px;'></span>";
-    row.innerHTML = "<td>" + dot + book.title + "</td><td>" + book.author + "</td><td>" + book.isbn +
-      "</td><td>" + (book.category || "") + "</td><td>Total: " + book.totalCopies + " | Out: " + out +
-      " | Available: " + book.availableCopies + "</td><td>" + status + "</td>";
-
-    var cell = document.createElement("td");
-    var viewBtn = document.createElement("button");
-    viewBtn.type = "button";
-    viewBtn.className = "small ghost";
-    viewBtn.textContent = "View";
-    viewBtn.addEventListener("click", function () { openBook(book); });
-    cell.appendChild(viewBtn);
-
-    var editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "small ghost";
-    editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", function () { openEdit(book); });
-    cell.appendChild(editBtn);
-
-    var delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "small danger";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", function () { deleteBook(book); });
-    cell.appendChild(delBtn);
-    row.appendChild(cell);
-    body.appendChild(row);
-  });
+  const d = modal(
+    b.title,
+    grid(details, qr),
+    row(
+      button("Edit", () => {
+        d.close();
+        editBook(b);
+      }),
+      button("Print all / Save PDF", () => labels(b, copies)),
+      button("Archive", () =>
+        dialogConfirm("Archive title?", b.title, "Archive", async () => {
+          await send("/books/" + id, {}, "DELETE");
+          d.close();
+          await catalogue.load();
+        })
+      )
+    ),
+    table(
+      ["Barcode", "Status", "Actions"],
+      copies.map((c) => [
+        c.code,
+        c.status,
+        row(
+          button("Label", () => labels(b, [c]), "small ghost"),
+          !c.holder && c.status !== "Issued"
+            ? button(
+                "Change",
+                () => {
+                  ask(
+                    c.code,
+                    [
+                      field(
+                        "status",
+                        "Copy status",
+                        ["Available", "Reserved", "Lost", "Damaged", "Maintenance"],
+                        c.status
+                      ),
+                    ],
+                    "Update",
+                    async (data) => {
+                      await send("/books/" + id + "/copies/" + encode(c.code), data, "PUT");
+                      d.close();
+                      await catalogue.load();
+                      await openBook(id);
+                    }
+                  );
+                },
+                "small ghost"
+              )
+            : null
+        ),
+      ])
+    )
+  );
 }
-
-async function addBook() {
-  var book = {
-    title: document.getElementById("title").value.trim(),
-    author: document.getElementById("author").value.trim(),
-    isbn: document.getElementById("isbn").value.trim(),
-    category: document.getElementById("category").value.trim(),
-    totalCopies: Number(document.getElementById("totalCopies").value),
-    coverColour: document.getElementById("coverColour").value
-  };
-  try {
-    var saved = await apiRequest("/books", { method: "POST", body: JSON.stringify(book) });
-    allBooks.push(saved);
-    filterBooks();
-    showMessage("bookMessage", "Book added: " + saved.title);
-    document.getElementById("title").value = "";
-    document.getElementById("author").value = "";
-    document.getElementById("isbn").value = "";
-    document.getElementById("category").value = "";
-  } catch (error) {
-    showMessage("bookMessage", error.message, true);
-  }
+function importBooks() {
+  const file = field("file", "CSV file", "file", "", true);
+  file.lastChild.accept = ".csv";
+  const result = el("p", "muted");
+  const d = modal(
+    "Import titles",
+    el(
+      "p",
+      "muted",
+      "Use the exported CSV headers. Each row creates a title. Duplicate ISBNs are skipped."
+    ),
+    file,
+    result
+  );
+  d.append(
+    button(
+      "Import",
+      async () => {
+        const input = file.lastChild.files[0];
+        if (!input || input.size > 2000000) throw Error("Choose a CSV file under 2 MB.");
+        const csv = (await import("./csv.mjs")).default;
+        const parsed = csv.parse(await input.text(), { header: true, skipEmptyLines: "greedy" });
+        if (
+          parsed.errors.length ||
+          !["title", "isbn", "author"].every((k) => parsed.meta.fields.includes(k))
+        )
+          throw Error("Check CSV headers and column counts.");
+        const failures = [];
+        for (const [i, b] of parsed.data.entries()) {
+          try {
+            await send(
+              "/books",
+              Object.fromEntries(bookKeys.filter((k) => b[k]).map((k) => [k, b[k]]))
+            );
+          } catch (e) {
+            failures.push("Row " + (i + 2) + " · " + e.message);
+          }
+          result.textContent = i + 1 + " processed";
+        }
+        result.textContent = parsed.data.length - failures.length + " imported. " + failures.join(" ");
+        await catalogue.load();
+      },
+      ""
+    )
+  );
 }
-
-async function deleteBook(book) {
-  if (!confirm("Delete '" + book.title + "'?")) return;
-  try {
-    await apiRequest("/books/" + book._id, { method: "DELETE" });
-    allBooks = allBooks.filter(function (item) { return item._id !== book._id; });
-    filterBooks();
-    showMessage("bookMessage", "Book deleted.");
-  } catch (error) {
-    showMessage("bookMessage", error.message, true);
-  }
+async function loadBooks() {
+  const categories = await apiRequest("/books/categories");
+  const filters = options([
+    field("q", "Title, author, ISBN or barcode", "search", params.get("q") || ""),
+    field("category", "Category", [["", "All categories"], ...categories.filter(Boolean)]),
+    field(
+      "stock",
+      "Stock",
+      [
+        ["", "All stock"],
+        ["in", "Available"],
+        ["low", "Low stock"],
+        ["out", "Out of stock"],
+        "Reserved",
+        "Damaged",
+        "Lost",
+        "Maintenance",
+      ],
+      params.get("stock")
+    ),
+    field("sort", "Sort by", ["title", "author", "availableCopies", "createdAt"]),
+    field("order", "Order", [
+      ["asc", "Ascending"],
+      ["desc", "Descending"],
+    ]),
+  ]);
+  catalogue = paged("/books", filters, (data) =>
+    table(
+      ["Title", "Author", "ISBN", "Category", "Stock", "Actions"],
+      data.items.map((b) => {
+        const image = b.cover
+          ? Object.assign(el("img", "cover"), { src: b.cover, loading: "lazy", alt: "" })
+          : el("span", "tile", icon("book-open"));
+        if (!b.cover && /^#[0-9a-f]{6}$/i.test(b.coverColour)) image.style.color = b.coverColour;
+        return [
+          row(image, b.title),
+          b.author,
+          b.isbn,
+          b.category,
+          pill(
+            b.availableCopies + " of " + b.totalCopies,
+            b.availableCopies === 0 ? "red" : b.availableCopies <= 2 ? "amber" : "green"
+          ),
+          row(
+            button("Details", () => openBook(b._id), "ghost small"),
+            button("Edit", () => editBook(b), "ghost small")
+          ),
+        ];
+      }),
+      "No titles found. Add a book or change the filters."
+    )
+  );
+  if (params.has("new")) editBook();
+  if (params.has("id")) await openBook(params.get("id"));
+  return stack(
+    horizontal(
+      "Catalogue",
+      row(
+        button("Import CSV", importBooks),
+        button("Export CSV", async () => {
+          const rows = await allPages("/books", query(filters));
+          await exportRows(
+            "Books",
+            bookKeys,
+            rows.map((b) => bookKeys.map((k) => bookValue(b, k)))
+          );
+        }),
+        button("Add book", () => editBook(), "", "book-plus")
+      )
+    ),
+    card("", catalogue.node)
+  );
 }
-
-function openBook(book) {
-  currentBook = book;
-  document.getElementById("modalTitle").textContent = book.title;
-  document.getElementById("modalMeta").textContent = book.author + " • ISBN " + book.isbn + " • " + (book.category || "No category");
-  document.getElementById("modalCopies").textContent = "Total: " + book.totalCopies + " | Out: " +
-    (book.totalCopies - book.availableCopies) + " | Available: " + book.availableCopies;
-  var payload = "LIBMS:BOOK:" + book._id + ":" + book.isbn;
-  document.getElementById("bookQrText").textContent = payload;
-  var qrBox = document.getElementById("bookQr");
-  qrBox.innerHTML = "";
-  if (window.QRCode) {
-    new QRCode(qrBox, { text: payload, width: 160, height: 160 });
-  } else {
-    qrBox.textContent = "QR code needs internet (qrcode library did not load).";
-  }
-  openModal("bookModal");
-}
-
-function editFromModal() {
-  closeModal("bookModal");
-  openEdit(currentBook);
-}
-
-function openEdit(book) {
-  currentBook = book;
-  document.getElementById("editTitle").value = book.title;
-  document.getElementById("editAuthor").value = book.author;
-  document.getElementById("editCategory").value = book.category || "";
-  document.getElementById("editCopies").value = book.totalCopies;
-  showMessage("editMessage", "");
-  openModal("editModal");
-}
-
-async function saveEdit() {
-  var update = {
-    title: document.getElementById("editTitle").value.trim(),
-    author: document.getElementById("editAuthor").value.trim(),
-    category: document.getElementById("editCategory").value.trim(),
-    totalCopies: Number(document.getElementById("editCopies").value)
-  };
-  try {
-    var saved = await apiRequest("/books/" + currentBook._id, { method: "PUT", body: JSON.stringify(update) });
-    allBooks = allBooks.map(function (book) { return book._id === saved._id ? saved : book; });
-    filterBooks();
-    closeModal("editModal");
-    showMessage("bookMessage", "Book updated.");
-  } catch (error) {
-    showMessage("editMessage", error.message, true);
-  }
-}
+start(loadBooks);

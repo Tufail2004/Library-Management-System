@@ -1,136 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Books | Library Management System</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <nav class="sidebar">
-    <div class="brand">LMS <small>LIBRARY</small></div>
-    <a href="dashboard.html">Dashboard</a>
-    <a href="books.html" class="active">Books</a>
-    <a href="seats.html">Seats</a>
-    <a href="issue.html">Issue &amp; Return</a>
-    <a href="members.html">Members</a>
-    <a href="fines.html">Fines &amp; Reports</a>
-    <button class="linklike" type="button" onclick="logout()">Logout</button>
-    <div class="who" id="whoBox"></div>
-  </nav>
-
-  <main>
-    <div class="page-head">
-      <h1>Books</h1>
-      <p>Search the catalogue, add a new book, or tap a book to see its details and QR code.</p>
-    </div>
-
-    <section class="card">
-      <label for="search">Search by title, author or ISBN</label>
-      <input type="text" id="search" placeholder="Search books…" onkeyup="searchBooks(this.value)">
-      <label for="stockFilter">Stock status</label>
-      <select id="stockFilter" onchange="filterBooks()">
-        <option value="all">All Books</option>
-        <option value="in">In Stock</option>
-        <option value="low">Low Stock</option>
-        <option value="out">Out of Stock</option>
-      </select>
-    </section>
-
-    <section class="card">
-      <h2>Add a book</h2>
-      <form onsubmit="event.preventDefault(); addBook();">
-        <div class="form-row">
-          <div>
-            <label for="title">Title</label>
-            <input type="text" id="title" placeholder="Book title" required>
-          </div>
-          <div>
-            <label for="author">Author</label>
-            <input type="text" id="author" placeholder="Author name" required>
-          </div>
-        </div>
-        <div class="form-row">
-          <div>
-            <label for="isbn">ISBN</label>
-            <input type="text" id="isbn" placeholder="e.g. 9780143442294" required>
-          </div>
-          <div>
-            <label for="category">Category</label>
-            <input type="text" id="category" placeholder="e.g. Fiction, Self-help">
-          </div>
-        </div>
-        <div class="form-row">
-          <div>
-            <label for="totalCopies">Total copies</label>
-            <input type="number" id="totalCopies" min="1" value="1" required>
-          </div>
-          <div>
-            <label for="coverColour">Cover colour</label>
-            <select id="coverColour">
-              <option value="#2E4A3B">Forest green</option>
-              <option value="#C2A059">Champagne gold</option>
-              <option value="#7A6A53">Warm brown</option>
-              <option value="#5B6B7A">Slate blue</option>
-              <option value="#A4442F">Brick red</option>
-            </select>
-          </div>
-        </div>
-        <button type="submit">Add Book</button>
-      </form>
-      <p class="form-message" id="bookMessage" role="status"></p>
-    </section>
-
-    <section class="card">
-      <h2>Catalogue</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Category</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="booksRows"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <!-- Book details popup: shows the QR code too -->
-  <div class="modal" id="bookModal">
-    <div class="modal-box">
-      <h2 id="modalTitle"></h2>
-      <p id="modalMeta" style="color: var(--muted);"></p>
-      <div class="qr-box">
-        <div id="bookQr"></div>
-        <small id="bookQrText"></small>
-      </div>
-      <p id="modalCopies"></p>
-      <button class="gold" type="button" onclick="closeModal('bookModal')">Close</button>
-      <button type="button" onclick="editFromModal()">Edit this book</button>
-    </div>
-  </div>
-
-  <!-- Edit book popup -->
-  <div class="modal" id="editModal">
-    <div class="modal-box">
-      <h2>Edit book</h2>
-      <form onsubmit="event.preventDefault(); saveEdit();">
-        <label for="editTitle">Title</label>
-        <input type="text" id="editTitle" required>
-        <label for="editAuthor">Author</label>
-        <input type="text" id="editAuthor" required>
-        <label for="editCategory">Category</label>
-        <input type="text" id="editCategory">
-        <label for="editCopies">Total copies</label>
-        <input type="number" id="editCopies" min="1" required>
-        <button type="submit">Save changes</button>
-        <button class="ghost" type="button" onclick="closeModal('editModal')">Cancel</button>
-      </form>
-      <p class="form-message" id="editMessage" role="status"></p>
-    </div>
-  </div>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="config.js"></script>
-  <script src="auth.js"></script>
-  <script src="books.js"></script>
-  <script>if (protectPage()) loadBooks();</script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Books | Library Management System</title>
+    <script src="config.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="books">
+    <main></main>
+    <script src="auth.js"></script>
+    <script src="shell.js"></script>
+    <script src="tools.js"></script>
+    <script src="books.js"></script>
+  </body>
 </html>

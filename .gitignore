@@ -18,3 +18,12 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+/frontend/dist/
+/backend/dist/
+/build/
+/coverage/

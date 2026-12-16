@@ -1,123 +1,143 @@
-const express = require("express");
 const Book = require("../models/Book");
 const Issue = require("../models/Issue");
-const protect = require("../middleware/auth");
-
-const router = express.Router();
-
-// stock counts for the dashboard and book list
-router.get("/stock", protect, async (req, res) => {
-  try {
-    const books = await Book.find().sort({ title: 1 });
-    const list = books.map(function (book) {
-      return Object.assign(book.toObject(), {
-        copiesOut: book.totalCopies - book.availableCopies
-      });
-    });
-    res.json({
-      books: list,
-      totalBooks: books.length,
-      totalCopies: books.reduce(function (sum, book) { return sum + book.totalCopies; }, 0),
-      copiesOut: books.reduce(function (sum, book) { return sum + book.totalCopies - book.availableCopies; }, 0),
-      copiesAvailable: books.reduce(function (sum, book) { return sum + book.availableCopies; }, 0),
-      outOfStockBooks: books.filter(function (book) { return book.availableCopies === 0; }).length
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+const {
+  check,
+  found,
+  list,
+  str,
+  integer,
+  paise,
+  search,
+  router,
+  transaction,
+} = require("../services/common");
+const { audit } = require("../models/Operations");
+const { date } = require("../services/dates");
+const { visible, resize, sync, releaseExpired } = require("../services/inventory");
+const r = router();
+async function catalogue(req) {
+  const q = req.query;
+  const filter = { ...visible, ...search(q.q, ["title", "author", "isbn", "copies.code"]) };
+  if (q.category) filter.category = str(q.category);
+  if (q.stock === "out") filter.availableCopies = 0;
+  if (q.stock === "in") filter.availableCopies = { $gt: 0 };
+  if (q.stock === "low") filter.availableCopies = { $gt: 0, $lte: 2 };
+  if (["Lost", "Damaged", "Maintenance", "Reserved"].includes(q.stock))
+    filter["copies.status"] = q.stock;
+  return list(
+    Book,
+    filter,
+    q,
+    ["title", "author", "category", "availableCopies", "createdAt"],
+    "-copies"
+  );
+}
+r.get("/", async (req) => {
+  await releaseExpired();
+  return catalogue(req);
 });
-
-// all books, or search by title, author, isbn
-router.get("/", protect, async (req, res) => {
-  try {
-    let books;
-    if (req.query.q) {
-      const q = new RegExp(req.query.q, "i");
-      books = await Book.find({ $or: [{ title: q }, { author: q }, { isbn: q }] });
-    } else {
-      books = await Book.find().sort({ title: 1 });
-    }
-    res.json(books);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+r.get("/categories", () => Book.distinct("category", visible));
+r.get("/stock", async (req) => {
+  await releaseExpired();
+  const [row] = await Book.aggregate([
+    { $match: visible },
+    {
+      $group: {
+        _id: null,
+        totalBooks: { $sum: 1 },
+        totalCopies: { $sum: "$totalCopies" },
+        copiesAvailable: { $sum: "$availableCopies" },
+        outOfStockBooks: { $sum: { $cond: [{ $eq: ["$availableCopies", 0] }, 1, 0] } },
+      },
+    },
+  ]);
+  const counts = row || { totalBooks: 0, totalCopies: 0, copiesAvailable: 0, outOfStockBooks: 0 };
+  const page = await catalogue(req);
+  const books = page.items || page;
+  const grouped = await Issue.aggregate([
+    { $match: { returnDate: null, book: { $in: books.map((b) => b._id) } } },
+    { $group: { _id: "$book", n: { $sum: 1 } } },
+  ]);
+  const issued = new Map(grouped.map((item) => [String(item._id), item.n]));
+  for (const b of books) b.copiesOut = issued.get(String(b._id)) || 0;
+  return {
+    ...counts,
+    copiesOut: await Issue.countDocuments({ returnDate: null }),
+    books,
+  };
 });
-
-// one book
-router.get("/:id", protect, async (req, res) => {
-  try {
-    const book = await Book.findById(req.params.id);
-    if (!book) return res.status(404).json({ message: "Book not found" });
-    res.json(book);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+r.get("/:id", async (req) => found(await Book.findOne({ _id: req.params.id, ...visible })));
+async function save(req) {
+  const input = req.body;
+  const book = req.params.id
+    ? found(await Book.findOne({ _id: req.params.id, ...visible }))
+    : new Book();
+  for (const name of [
+    "title",
+    "author",
+    "isbn",
+    "category",
+    "publisher",
+    "edition",
+    "language",
+    "rack",
+    "shelf",
+    "condition",
+    "coverColour",
+    "cover",
+    "purchaseDate",
+  ]) {
+    if (name in input)
+      book[name] = str(
+        input[name],
+        name === "cover" ? 1000 : 200,
+        ["title", "author", "isbn"].includes(name)
+      );
   }
-});
-
-// add a book
-router.post("/", protect, async (req, res) => {
-  try {
-    const totalCopies = Number(req.body.totalCopies === undefined ? 1 : req.body.totalCopies);
-    if (!Number.isInteger(totalCopies) || totalCopies < 1) {
-      return res.status(400).json({ message: "Total copies must be a whole number greater than 0" });
-    }
-    const book = new Book(Object.assign({}, req.body, {
-      totalCopies: totalCopies,
-      availableCopies: totalCopies
-    }));
-    await book.save();
-    res.json(book);
-  } catch (err) {
-    if (err.code === 11000) {
-      return res.status(400).json({ message: "A book with this ISBN already exists" });
-    }
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// edit a book
-router.put("/:id", protect, async (req, res) => {
-  try {
-    const book = await Book.findById(req.params.id);
-    if (!book) return res.status(404).json({ message: "Book not found" });
-    const out = book.totalCopies - book.availableCopies;
-    const totalCopies = req.body.totalCopies === undefined ? book.totalCopies : Number(req.body.totalCopies);
-    if (!Number.isInteger(totalCopies) || totalCopies < 1) {
-      return res.status(400).json({ message: "Total copies must be a whole number greater than 0" });
-    }
-    if (totalCopies < out) {
-      return res.status(400).json({ message: out + " copies are out right now. Total cannot be less than " + out + "." });
-    }
-
-    const updated = await Book.findOneAndUpdate(
-      { _id: book._id, totalCopies: book.totalCopies, availableCopies: book.availableCopies },
-      { $set: {
-        title: req.body.title || book.title,
-        author: req.body.author || book.author,
-        category: req.body.category === undefined ? book.category : req.body.category,
-        coverColour: req.body.coverColour || book.coverColour,
-        totalCopies: totalCopies,
-        availableCopies: totalCopies - out
-      } },
-      { new: true, runValidators: true }
+  check(!book.cover || /^https:\/\//.test(book.cover), "Use HTTPS for images");
+  check(/^#[a-f\d]{6}$/i.test(book.coverColour), "Invalid cover colour");
+  if (book.purchaseDate) date(book.purchaseDate);
+  if ("year" in input) book.year = input.year ? integer(input.year, 1, 9999) : undefined;
+  if ("purchasePrice" in input)
+    book.purchasePaise = input.purchasePrice === "" ? undefined : paise(input.purchasePrice);
+  resize(book, integer(input.totalCopies ?? book.totalCopies, 1, 2000));
+  await book.save();
+  await audit(req, req.params.id ? "Book updated" : "Book created", book.id);
+  return book;
+}
+r.post("/", (req) => transaction(() => save(req)));
+r.put("/:id", (req) => transaction(() => save(req)));
+r.put("/:id/copies/:code", (req) =>
+  transaction(async () => {
+    const book = found(await Book.findOne({ _id: req.params.id, ...visible }));
+    const item = found(book.copies.find((c) => c.code === req.params.code));
+    check(
+      !item.holder &&
+        !["Retired", "Issued"].includes(item.status) &&
+        ["Available", "Lost", "Damaged", "Reserved", "Maintenance"].includes(req.body.status),
+      "Return the copy or release its hold first",
+      409
     );
-    if (!updated) return res.status(409).json({ message: "Stock changed while editing. Reload the page and try again." });
-    res.json(updated);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// delete a book (only when no copy is out)
-router.delete("/:id", protect, async (req, res) => {
-  try {
-    const out = await Issue.findOne({ book: req.params.id, status: { $in: ["active", "overdue"] } });
-    if (out) return res.status(400).json({ message: "Cannot delete, a copy is issued right now" });
-    await Book.findByIdAndDelete(req.params.id);
-    res.json({ message: "Book deleted" });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-module.exports = router;
+    item.status = req.body.status;
+    sync(book);
+    await book.save();
+    await audit(req, "Copy updated", book.id, item.code + " " + item.status);
+    return book;
+  })
+);
+r.delete("/:id", (req) =>
+  transaction(async () => {
+    const book = found(await Book.findById(req.params.id));
+    check(
+      !book.copies.some((c) => ["Issued", "Reserved"].includes(c.status)) &&
+        !(await Issue.exists({ book: book._id, returnDate: null })),
+      "Return issued copies and release holds first",
+      409
+    );
+    book.archived = true;
+    await book.save();
+    await audit(req, "Book archived", book.id);
+  })
+);
+module.exports = r;
+module.exports.catalogue = catalogue;

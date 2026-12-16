@@ -4,6 +4,9 @@
   "description": "Library Management System backend - Node, Express, MongoDB",
   "main": "server.js",
   "scripts": {
+    "test": "node --test --test-isolation=none test/*.test.js",
+    "migrate": "node scripts/migrate.js",
+    "first-admin": "node scripts/first-admin.js",
     "seed": "node seed.js",
     "start": "node server.js"
   },

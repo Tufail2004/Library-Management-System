@@ -1,98 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Issue &amp; Return | Library Management System</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <nav class="sidebar">
-    <div class="brand">LMS <small>LIBRARY</small></div>
-    <a href="dashboard.html">Dashboard</a>
-    <a href="books.html">Books</a>
-    <a href="seats.html">Seats</a>
-    <a href="issue.html" class="active">Issue &amp; Return</a>
-    <a href="members.html">Members</a>
-    <a href="fines.html">Fines &amp; Reports</a>
-    <button class="linklike" type="button" onclick="logout()">Logout</button>
-    <div class="who" id="whoBox"></div>
-  </nav>
-
-  <main>
-    <div class="page-head">
-      <h1>Issue &amp; Return</h1>
-      <p>Issue a book for 14 days, or take a return. Fine is ₹10 for each late day.</p>
-    </div>
-
-    <div class="scan-banner">
-      <div>
-        <h3>Scan a QR code</h3>
-        <p>Fastest way: scan the book, then the member card. No typing needed.</p>
-      </div>
-      <button class="gold" type="button" onclick="openScanner('issue')">Scan to Issue</button>
-      <button class="gold" type="button" onclick="openScanner('return')">Scan to Return</button>
-    </div>
-
-    <section class="card">
-      <h2>Issue a book</h2>
-      <form id="issueForm" novalidate>
-        <div class="form-row">
-          <div>
-            <label for="issueBookSelect">Book</label>
-            <select id="issueBookSelect" required></select>
-          </div>
-          <div>
-            <label for="issueMember">Member</label>
-            <select id="issueMember" required></select>
-          </div>
-        </div>
-        <button id="issueSubmit" type="submit">Issue book (due in 14 days)</button>
-      </form>
-      <p class="form-message" id="issueMessage" role="status"></p>
-    </section>
-
-    <section class="card">
-      <h2>Books out right now</h2>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Book</th><th>Member</th><th>Issued on</th><th>Due date</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody id="activeRows"></tbody>
-        </table>
-      </div>
-      <p class="form-message" id="returnMessage" role="status"></p>
-    </section>
-  </main>
-
-  <!-- Scanner popup: camera, type a code, or demo scan -->
-  <div class="modal" id="scanModal">
-    <div class="modal-box">
-      <h2 id="scanTitle">Scan to Issue</h2>
-      <p id="scanStep" style="color: var(--muted);">Step 1: scan the book QR code.</p>
-      <video id="scanVideo" playsinline></video>
-      <p class="form-message" id="scanMessage" role="status"></p>
-      <label for="manualCode">Or type a code (ISBN, member ID like LIB-101, or full QR text)</label>
-      <input type="text" id="manualCode" placeholder="e.g. 9780143442294">
-      <button type="button" onclick="useManualCode()">Use this code</button>
-      <button class="gold" type="button" onclick="demoScan()">Demo scan (no camera)</button>
-      <button class="ghost" type="button" onclick="closeScanner()">Close scanner</button>
-    </div>
-  </div>
-
-  <!-- Confirm popup after a scan -->
-  <div class="modal" id="confirmModal">
-    <div class="modal-box">
-      <h2 id="confirmTitle">Confirm issue</h2>
-      <p id="confirmText"></p>
-      <button type="button" onclick="confirmScan()">Confirm</button>
-      <button class="ghost" type="button" onclick="closeModal('confirmModal')">Cancel</button>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-  <script src="config.js"></script>
-  <script src="auth.js"></script>
-  <script src="issue.js"></script>
-  <script>if (protectPage()) loadIssuePage();</script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Issue &amp; Return | Library Management System</title>
+    <script src="config.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="issue">
+    <main></main>
+    <script src="auth.js"></script>
+    <script src="shell.js"></script>
+    <script src="tools.js"></script>
+    <script src="issue.js"></script>
+  </body>
 </html>

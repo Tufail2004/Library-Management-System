@@ -1,130 +1,17 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Seats | Library Management System</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <nav class="sidebar">
-    <div class="brand">LMS <small>LIBRARY</small></div>
-    <a href="dashboard.html">Dashboard</a>
-    <a href="books.html">Books</a>
-    <a href="seats.html" class="active">Seats</a>
-    <a href="issue.html">Issue &amp; Return</a>
-    <a href="members.html">Members</a>
-    <a href="fines.html">Fines &amp; Reports</a>
-    <button class="linklike" type="button" onclick="logout()">Logout</button>
-    <div class="who" id="whoBox"></div>
-  </nav>
-
-  <main>
-    <div class="page-head">
-      <h1>Seat Admissions</h1>
-      <p>Manage fixed chairs, daily time slots, attendance and renewals.</p>
-    </div>
-    <div class="stats seat-stats">
-      <div class="stat"><div class="num" id="chairTotal">100</div><div class="label">Total chairs</div></div>
-      <div class="stat"><div class="num" id="chairBooked">0</div><div class="label">Booked at this time</div></div>
-      <div class="stat"><div class="num" id="chairFree">100</div><div class="label">Free at this time</div></div>
-      <div class="stat"><div class="num" id="chairSitting">0</div><div class="label">Sitting now</div></div>
-    </div>
-
-    <section class="card">
-      <div class="seat-tools">
-        <div><label for="mapDate">Date</label><input type="date" id="mapDate"></div>
-        <div><label for="mapTime">Show chairs at this time</label><input type="time" id="mapTime" value="07:00"></div>
-        <button class="gold" type="button" onclick="loadSeatPage()">Refresh map</button>
-      </div>
-      <div class="seat-legend">
-        <span><i class="seat-free"></i> Free</span><span><i class="seat-busy"></i> Booked</span>
-        <span><i class="seat-soon"></i> Expiring soon</span><span><i class="seat-present"></i> Present</span>
-      </div>
-      <div class="seat-grid" id="seatGrid"></div>
-      <p class="form-message" id="seatMessage" role="status"></p>
-    </section>
-
-    <section class="card" id="admissionFormCard">
-      <h2>New Admission</h2>
-      <div class="form-row">
-        <div><label for="memberSelect">Existing member</label><select id="memberSelect"><option value="">Choose member or enter a new member</option></select></div>
-        <div><label for="memberName">New member name</label><input id="memberName" type="text" placeholder="Name for quick add"></div>
-        <div><label for="memberPhone">New member phone</label><input id="memberPhone" type="tel" placeholder="Phone number"></div>
-      </div>
-      <div class="form-row">
-        <div><label for="planType">Plan</label><select id="planType"><option value="4hour">4 hours daily — Rs.500/month</option><option value="8hour">8 hours daily — Rs.800/month</option><option value="trial">One-day trial — Rs.50</option></select></div>
-        <div><label for="startTime">Daily start time</label><input type="time" id="startTime" value="06:00"></div>
-        <div><label>Daily time</label><p class="seat-value" id="timePreview">6 AM to 10 AM</p></div>
-      </div>
-      <div class="form-row">
-        <div><label for="chairSelect">Chair (only free chairs shown)</label><select id="chairSelect"></select></div>
-        <div><label for="startDate">Start date</label><input type="date" id="startDate"></div>
-        <div><label>End date</label><p class="seat-value" id="endDatePreview"></p></div>
-      </div>
-      <div class="form-row">
-        <div class="locker-line"><label><input type="checkbox" id="lockerCheck"> Add locker (Rs.100)</label><input type="text" id="lockerNo" placeholder="Locker number" disabled></div>
-        <div><label>Total price</label><p class="seat-value" id="pricePreview">Rs.500</p></div>
-        <div><label for="amountPaid">Amount paid</label><input type="number" id="amountPaid" min="0" value="500"></div>
-      </div>
-      <div class="form-row">
-        <div><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="cash">Cash</option><option value="UPI">UPI</option><option value="card">Card</option></select></div>
-        <div><label for="paymentStatus">Payment</label><select id="paymentStatus"><option value="paid">Paid</option><option value="pending">Pending</option></select></div>
-        <div><label>&nbsp;</label><button type="button" onclick="saveAdmission()">Save Admission</button></div>
-      </div>
-      <p class="form-message" id="admissionMessage" role="status"></p>
-      <div id="receiptBox" class="receipt-box" hidden></div>
-    </section>
-
-    <section class="card">
-      <h2>Admissions</h2>
-      <div class="form-row">
-        <div><label for="admissionSearch">Search name, member ID, or chair</label><input id="admissionSearch" type="search" oninput="renderAdmissions()"></div>
-        <div><label for="admissionFilter">Filter</label><select id="admissionFilter" onchange="loadAdmissions()"><option value="active">Active</option><option value="all">All</option><option value="soon">Expiring soon</option><option value="expired">Expired</option><option value="pending">Payment pending</option><option value="paused">Paused</option><option value="trial">Trial</option></select></div>
-      </div>
-      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Chair</th><th>Plan</th><th>Daily time</th><th>End date</th><th>Days left</th><th>Payment</th><th>Actions</th></tr></thead><tbody id="admissionRows"></tbody></table></div>
-    </section>
-
-    <section class="card">
-      <h2>Sitting Now <span class="pill" id="sittingCount">0</span></h2>
-      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Chair</th><th>Entry time</th><th>Action</th></tr></thead><tbody id="sittingRows"></tbody></table></div>
-    </section>
-
-    <section class="card">
-      <h2>Waiting List</h2>
-      <label for="waitSearch">Search waiting list</label><input id="waitSearch" type="search" oninput="renderWaiting()">
-      <form id="waitingForm">
-        <div class="form-row"><div><label for="waitName">Name</label><input id="waitName" required></div><div><label for="waitPhone">Phone</label><input id="waitPhone" type="tel"></div><div><label for="waitPlan">Plan wanted</label><select id="waitPlan"><option value="4hour">4 hours</option><option value="8hour">8 hours</option><option value="trial">Trial</option></select></div><div><label for="waitTime">Start time wanted</label><input id="waitTime" type="time" value="06:00"></div></div>
-        <button type="submit">Add to waiting list</button>
-      </form>
-      <div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Time</th><th>Added</th><th>Action</th></tr></thead><tbody id="waitingRows"></tbody></table></div>
-    </section>
-
-    <section class="card">
-      <h2>Admission Reports</h2>
-      <div class="stats report-stats">
-        <div class="stat"><div class="num" id="reportThisMonth">Rs.0</div><div class="label">This month income</div></div>
-        <div class="stat"><div class="num" id="reportLastMonth">Rs.0</div><div class="label">Last month income</div></div>
-        <div class="stat"><div class="num" id="reportPending">Rs.0</div><div class="label">Payment pending</div></div>
-        <div class="stat"><div class="num" id="reportLocker">Rs.0</div><div class="label">Locker income this month</div></div>
-      </div>
-      <p id="planCounts"></p><h3>Busiest times</h3><div id="busyTimes"></div>
-    </section>
-  </main>
-
-  <div class="modal" id="chairModal"><div class="modal-box">
-    <h2 id="chairTitle">Chair</h2><div id="chairDetails" class="chair-details"></div><p id="chairHistory" class="chair-history"></p>
-    <button type="button" id="chairBookBtn" onclick="bookSelectedChair()">Book this chair</button>
-    <button class="gold" type="button" id="chairRenew">Renew</button>
-    <button class="danger" type="button" id="chairCancel">Cancel booking</button>
-    <button class="ghost" type="button" id="chairPresence">Mark present / left</button>
-    <button class="ghost" type="button" id="chairPrint">Print ID card</button>
-    <button class="ghost" type="button" onclick="closeModal('chairModal')">Close</button>
-  </div></div>
-
-  <script src="config.js"></script>
-  <script src="auth.js"></script>
-  <script src="seats.js"></script>
-  <script>if (protectPage()) loadSeatPage();</script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Study centre | Library Management System</title>
+    <script src="config.js"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="seats">
+    <main></main>
+    <script src="auth.js"></script>
+    <script src="shell.js"></script>
+    <script src="tools.js"></script>
+    <script src="seats.js"></script>
+  </body>
 </html>

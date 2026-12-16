@@ -1,193 +1,160 @@
-const express = require("express");
-const Book = require("../models/Book");
-const Member = require("../models/Member");
 const Issue = require("../models/Issue");
-const protect = require("../middleware/auth");
-
-const router = express.Router();
-const FINE_PER_DAY = 10; // rupees
-
-// check active issues and mark the late ones as overdue
-async function refreshOverdue() {
-  const now = new Date();
-  const late = await Issue.find({ status: "active", dueDate: { $lt: now } });
-  for (const item of late) {
-    const daysLate = Math.floor((now - item.dueDate) / (1000 * 60 * 60 * 24));
-    item.status = "overdue";
-    item.fine = daysLate * FINE_PER_DAY;
-    await item.save();
-  }
+const {
+  router,
+  found,
+  check,
+  admin,
+  str,
+  transaction,
+  paise,
+  search,
+  paging,
+} = require("../services/common");
+const { loanStages, loanView } = require("../services/loans");
+const { prepare, returnBook, renew, releaseExpired } = require("../services/inventory");
+const { audit } = require("../models/Operations");
+const { record } = require("../services/money");
+const { range, instant } = require("../services/dates");
+const r = router();
+async function issues(req, conditions = {}) {
+  const q = req.query;
+  const filter = {
+    ...search(q.q, ["bookTitle", "memberName", "memberId", "copyCode", "bookIsbn"]),
+    ...conditions,
+  };
+  if (q.status === "returned") filter.status = "returned";
+  if (["active", "open", "overdue"].includes(q.status)) filter.returnDate = null;
+  if (q.copy) filter.copyCode = str(q.copy);
+  if (q.book)
+    filter.book = require("mongoose").Types.ObjectId.createFromHexString(str(q.book, 24, true));
+  if (q.from || q.to) filter.issueDate = range(q, req.settings.timeZone);
+  const { page, limit, skip } = paging(q);
+  const post = {};
+  if (["active", "overdue"].includes(q.status)) post.status = q.status;
+  if (q.state) post.state = str(q.state);
+  const [result] = await Issue.aggregate([
+    { $match: filter },
+    ...loanStages(),
+    { $match: post },
+    { $sort: { issueDate: -1, _id: -1 } },
+    { $facet: { items: [{ $skip: skip }, { $limit: limit }], count: [{ $count: "n" }] } },
+  ]);
+  return q.page ? { items: result.items, total: result.count[0]?.n || 0, page, limit } : result.items;
 }
-
-// all issues, filter with ?status=active or returned
-router.get("/", protect, async (req, res) => {
-  try {
-    await refreshOverdue();
-    const filter = {};
-    if (req.query.status) filter.status = req.query.status;
-    const issues = await Issue.find(filter).sort({ issueDate: -1 });
-    res.json(issues);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+r.get("/", (req) => issues(req));
+r.get("/overdue", (req) => {
+  req.query.status = "overdue";
+  return issues(req);
 });
-
-// overdue books only
-router.get("/overdue", protect, async (req, res) => {
-  try {
-    await refreshOverdue();
-    const issues = await Issue.find({ status: "overdue" }).sort({ dueDate: 1 });
-    res.json(issues);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// fines: collected, pending, and who owes what
-router.get("/fines", protect, async (req, res) => {
-  try {
-    await refreshOverdue();
-    const withFine = await Issue.find({ fine: { $gt: 0 } }).sort({ dueDate: 1 });
-    let collected = 0;
-    let pending = 0;
-    withFine.forEach(function (i) {
-      if (i.status === "returned") collected += i.fine;
-      else pending += i.fine;
-    });
-    const returnsDone = await Issue.countDocuments({ status: "returned" });
-    const overdueCount = await Issue.countDocuments({ status: "overdue" });
-    const list = withFine.map(function (i) {
-      return {
-        bookTitle: i.bookTitle,
-        memberName: i.memberName,
-        dueDate: i.dueDate,
-        daysLate: Math.floor((new Date(i.returnDate || Date.now()) - i.dueDate) / (1000 * 60 * 60 * 24)),
-        fine: i.fine,
-        status: i.status
-      };
-    });
-    res.json({ collected, pending, returnsDone, overdueCount, list });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// reports: most-issued books and top readers
-router.get("/reports", protect, async (req, res) => {
-  try {
-    const mostIssued = await Issue.aggregate([
-      { $group: { _id: "$bookTitle", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 }
-    ]);
-    const topReaders = await Issue.aggregate([
-      { $group: { _id: "$memberId", memberName: { $first: "$memberName" }, count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 }
-    ]);
-    res.json({
-      mostIssued: mostIssued.map(function (r) { return { bookTitle: r._id, count: r.count }; }),
-      topReaders: topReaders.map(function (r) { return { memberId: r._id, memberName: r.memberName, count: r.count }; })
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// issue a book to a member
-router.post("/", protect, async (req, res) => {
-  try {
-    const book = await Book.findById(req.body.bookId);
-    if (!book) return res.status(404).json({ message: "Book not found" });
-    const member = await Member.findById(req.body.memberId);
-    if (!member) return res.status(404).json({ message: "Member not found" });
-
-    const alreadyOut = await Issue.countDocuments({ member: member._id, status: { $in: ["active", "overdue"] } });
-    if (alreadyOut >= 3) {
-      return res.status(400).json({ message: "This member already has 3 books" });
-    }
-    const sameBook = await Issue.findOne({ book: book._id, member: member._id, status: { $in: ["active", "overdue"] } });
-    if (sameBook) {
-      return res.status(400).json({ message: "This member already has this book" });
-    }
-
-    const dueDate = new Date();
-    dueDate.setDate(dueDate.getDate() + 14);
-
-    const reserved = await Book.findOneAndUpdate(
-      {
-        _id: book._id,
-        $expr: { $and: [
-          { $gt: ["$availableCopies", 0] },
-          { $lte: ["$availableCopies", "$totalCopies"] }
-        ] }
+r.get("/fines", async (req) => {
+  const [summary] = await Issue.aggregate([
+    ...loanStages(),
+    {
+      $group: {
+        _id: null,
+        collected: { $sum: "$paidPaise" },
+        pending: { $sum: "$balance" },
+        returnsDone: { $sum: { $cond: [{ $eq: ["$status", "returned"] }, 1, 0] } },
+        overdueCount: { $sum: { $cond: [{ $eq: ["$status", "overdue"] }, 1, 0] } },
       },
-      { $inc: { availableCopies: -1 } },
-      { new: true }
-    );
-    if (!reserved) {
-      return res.status(400).json({ message: "No copies of this book are left." });
-    }
-
-    const issue = new Issue({
-      book: reserved._id,
-      member: member._id,
-      bookTitle: reserved.title,
-      bookIsbn: reserved.isbn,
-      memberName: member.name,
-      memberId: member.memberId,
-      dueDate: dueDate
-    });
-    try {
-      await issue.save();
-    } catch (saveError) {
-      await Book.updateOne({ _id: reserved._id, availableCopies: { $lt: reserved.totalCopies } }, { $inc: { availableCopies: 1 } });
-      throw saveError;
-    }
-    res.json(issue);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+    },
+  ]);
+  const list = await Issue.aggregate([
+    ...loanStages(),
+    { $match: { finePaise: { $gt: 0 } } },
+    { $sort: { dueDate: 1 } },
+    { $limit: 100 },
+  ]);
+  return {
+    collected: (summary?.collected || 0) / 100,
+    pending: (summary?.pending || 0) / 100,
+    returnsDone: summary?.returnsDone || 0,
+    overdueCount: summary?.overdueCount || 0,
+    list,
+  };
 });
-
-// return a book, fine is worked out here
-router.post("/:id/return", protect, async (req, res) => {
-  try {
-    const issue = await Issue.findById(req.params.id);
-    if (!issue) return res.status(404).json({ message: "Issue not found" });
-    if (issue.status === "returned") {
-      return res.status(400).json({ message: "This book is already returned" });
-    }
-
-    const now = new Date();
-    let fine = 0;
-    if (now > issue.dueDate) {
-      const daysLate = Math.floor((now - issue.dueDate) / (1000 * 60 * 60 * 24));
-      fine = daysLate * FINE_PER_DAY;
-    }
-    const oldStatus = issue.status;
-    const returned = await Issue.findOneAndUpdate(
-      { _id: issue._id, status: { $in: ["active", "overdue"] } },
-      { $set: { returnDate: now, status: "returned", fine: fine } },
-      { new: true }
-    );
-    if (!returned) return res.status(400).json({ message: "This book is already returned" });
-
-    const stock = await Book.updateOne(
-      { _id: issue.book, $expr: { $lt: ["$availableCopies", "$totalCopies"] } },
-      { $inc: { availableCopies: 1 } }
-    );
-    if (!stock.matchedCount) {
-      await Issue.updateOne(
-        { _id: issue._id, status: "returned", returnDate: now },
-        { $set: { status: oldStatus, returnDate: null, fine: issue.fine } }
+r.get("/reports", async (req) => {
+  const issueDate = range(req.query, req.settings.timeZone);
+  const rank = (field) => [
+    { $group: { _id: field, count: { $sum: 1 }, memberName: { $first: "$memberName" } } },
+    { $sort: { count: -1 } },
+    { $limit: 5 },
+  ];
+  const [result] = await Issue.aggregate([
+    { $match: { issueDate } },
+    { $facet: { mostIssued: rank("$bookTitle"), topReaders: rank("$memberId") } },
+  ]);
+  return {
+    mostIssued: result.mostIssued.map((i) => ({ bookTitle: i._id, count: i.count })),
+    topReaders: result.topReaders.map((i) => ({ ...i, memberId: i._id })),
+  };
+});
+r.post("/preview", async (req) => {
+  await releaseExpired();
+  return prepare(req);
+});
+r.post("/", (req) => transaction(() => prepare(req, true)));
+r.post("/:id/return", (req) => transaction(() => returnBook(req)));
+r.post("/:id/renew", (req) =>
+  transaction(async () => renew(req, found(await Issue.findById(req.params.id))))
+);
+r.post("/:id/reconcile", (req) =>
+  transaction(async () => {
+    admin(req);
+    const loan = found(await Issue.findById(req.params.id));
+    check(loanView(loan).state === "Review", "Already reconciled", 409);
+    loan.finePaise = Math.round(loan.fine * 100);
+    check(["paid", "unpaid"].includes(req.body.status), "Select the verified payment status");
+    if (req.body.status === "paid") {
+      const at = instant(req.body.date, req.settings.timeZone);
+      check(at <= new Date(), "Payment cannot be in the future");
+      await record(req, {
+        member: loan.member,
+        loan: loan._id,
+        title: loan.bookTitle,
+        category: "Book fines",
+        amount: loan.finePaise,
+        method: req.body.method,
+        at,
+        source: "fine-" + loan.id,
+      });
+      loan.paidPaise = loan.finePaise;
+    } else loan.paidPaise = 0;
+    await loan.save();
+    await audit(req, "Historical fine reconciled", loan.id, req.body.status);
+    return loanView(loan);
+  })
+);
+for (const action of ["payment", "waive"])
+  r.post("/:id/" + action, (req) =>
+    transaction(async () => {
+      const loan = found(await Issue.findById(req.params.id));
+      const amount = paise(req.body.amount);
+      check(
+        amount > 0 && amount <= loanView(loan).balance,
+        "Amount must be within the unpaid balance",
+        409
       );
-      return res.status(409).json({ message: "Book stock is already at its total. Check this book's stock before returning it." });
-    }
-    res.json(returned);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-module.exports = router;
+      let receipt;
+      if (action === "waive") {
+        admin(req);
+        loan.waiverReason = str(req.body.reason, 300, true);
+        loan.waivedPaise = (loan.waivedPaise || 0) + amount;
+        await audit(req, "Fine waived", loan.id, amount + " paise");
+      } else {
+        loan.paidPaise = (loan.paidPaise || 0) + amount;
+        receipt = await record(req, {
+          member: loan.member,
+          loan: loan._id,
+          title: loan.bookTitle,
+          category: "Book fines",
+          amount,
+          method: req.body.method,
+        });
+      }
+      await loan.save();
+      return { loan: loanView(loan), receipt };
+    })
+  );
+module.exports = r;
+module.exports.issues = issues;

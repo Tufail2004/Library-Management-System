@@ -1,149 +1,80 @@
-var API_BASE = window.API_BASE || window.LIBRARY_API_URL || "http://localhost:5000/api";
-
-var allMembers = [];
-var currentMember = null;
-
-async function loadMembers() {
-  try {
-    allMembers = await apiRequest("/members");
-    renderMembers(allMembers);
-  } catch (error) {
-    showMessage("memberMessage", error.message, true);
-  }
-}
-
-function renderMembers(list) {
-  var body = document.getElementById("membersRows");
-  body.innerHTML = "";
-  if (!list.length) {
-    body.innerHTML = "<tr><td colspan='6' style='color: var(--muted);'>No members yet.</td></tr>";
-    return;
-  }
-  list.forEach(function (member) {
-    var row = document.createElement("tr");
-    row.innerHTML = "<td>" + member.name + "</td><td>" + member.memberId + "</td><td>" +
-      (member.email || "") + "</td><td>" + (member.phone || "") + "</td><td>" + shortDate(member.joinedDate) + "</td>";
-    var cell = document.createElement("td");
-    var viewBtn = document.createElement("button");
-    viewBtn.type = "button";
-    viewBtn.className = "small ghost";
-    viewBtn.textContent = "View";
-    viewBtn.addEventListener("click", function () { openMember(member); });
-    cell.appendChild(viewBtn);
-    var editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "small ghost";
-    editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", function () { openEdit(member); });
-    cell.appendChild(editBtn);
-    var removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "small danger";
-    removeBtn.textContent = "Remove";
-    removeBtn.addEventListener("click", function () { removeMember(member); });
-    cell.appendChild(removeBtn);
-    row.appendChild(cell);
-    body.appendChild(row);
+let members;
+function editMember(m = {}) {
+  const fields = Object.entries(memberFields)
+    .filter(([k]) => k !== "memberId" || !m._id)
+    .map(([key, name]) =>
+      field(
+        key,
+        name + (key === "memberId" ? " (optional)" : ""),
+        { email: "email", joinedDate: "date", expiry: "date", photo: "url", phone: "tel" }[key] ||
+          "text",
+        key === "joinedDate" ? m.joinedDate?.slice(0, 10) || today() : m[key],
+        key === "name"
+      )
+    );
+  fields.push(
+    field(
+      "inactive",
+      "Membership",
+      [
+        ["false", "Active"],
+        ["true", "Inactive"],
+      ],
+      String(!!m.inactive)
+    )
+  );
+  ask(m._id ? "Edit member" : "Add member", [grid(...fields)], "Save member", async (data) => {
+    const saved = await send("/members" + (m._id ? "/" + m._id : ""), data, m._id ? "PUT" : "POST");
+    await members.load();
+    toast("Saved " + saved.memberId);
   });
 }
-
-async function addMember() {
-  var member = {
-    name: document.getElementById("name").value.trim(),
-    memberId: document.getElementById("memberId").value.trim(),
-    email: document.getElementById("email").value.trim(),
-    phone: document.getElementById("phone").value.trim()
-  };
-  try {
-    var saved = await apiRequest("/members", { method: "POST", body: JSON.stringify(member) });
-    allMembers.push(saved);
-    renderMembers(allMembers);
-    showMessage("memberMessage", "Member added: " + saved.name + " (" + saved.memberId + ")");
-    document.getElementById("name").value = "";
-    document.getElementById("memberId").value = "";
-    document.getElementById("email").value = "";
-    document.getElementById("phone").value = "";
-  } catch (error) {
-    showMessage("memberMessage", error.message, true);
-  }
+function archiveMember(m) {
+  dialogConfirm("Archive member?", m.name, "Archive", async () => {
+    await send("/members/" + m._id, {}, "DELETE");
+    await members.load();
+  });
 }
-
-async function removeMember(member) {
-  if (!confirm("Remove member '" + member.name + "'? This only works when they have no books out.")) return;
-  try {
-    await apiRequest("/members/" + member._id, { method: "DELETE" });
-    allMembers = allMembers.filter(function (m) { return m._id !== member._id; });
-    renderMembers(allMembers);
-    showMessage("memberMessage", "Member removed.");
-  } catch (error) {
-    showMessage("memberMessage", error.message, true);
-  }
+async function loadMembers() {
+  const filters = options([
+    field("q", "Name, member ID, phone or email", "search"),
+    field("status", "Membership", [
+      ["", "All"],
+      ["active", "Active"],
+      ["inactive", "Inactive or expired"],
+    ]),
+    field("sort", "Sort by", ["name", "memberId", "joinedDate", "expiry"]),
+    field("order", "Order", [
+      ["asc", "Ascending"],
+      ["desc", "Descending"],
+    ]),
+  ]);
+  members = paged("/members", filters, (data) =>
+    table(
+      ["Name", "Member ID", "Contact", "Joined", "Status", "Actions"],
+      data.items.map((m) => [
+        m.name,
+        m.memberId,
+        stack(m.email, m.phone),
+        civil(m.joinedDate),
+        pill(membership(m), membership(m) === "Active" ? "green" : "red"),
+        row(
+          button("Profile", () => showProfile(m._id), "small ghost"),
+          button("Edit", () => editMember(m), "small ghost"),
+          button("Archive", () => archiveMember(m), "small ghost")
+        ),
+      ]),
+      "No matching members."
+    )
+  );
+  if (params.has("new")) editMember();
+  if (params.has("id")) await showProfile(params.get("id"));
+  return stack(
+    horizontal(
+      "Member directory",
+      button("Add member", () => editMember(), "", "user-plus")
+    ),
+    card("", members.node)
+  );
 }
-
-function removeFromModal() {
-  closeModal("memberModal");
-  removeMember(currentMember);
-}
-
-async function openMember(member) {
-  currentMember = member;
-  document.getElementById("modalName").textContent = member.name;
-  document.getElementById("modalMeta").textContent = member.memberId + " • " + (member.email || "no email") + " • Joined " + shortDate(member.joinedDate);
-  var payload = "LIBMS:MEMBER:" + member._id;
-  document.getElementById("memberQrText").textContent = payload;
-  var qrBox = document.getElementById("memberQr");
-  qrBox.innerHTML = "";
-  if (window.QRCode) {
-    new QRCode(qrBox, { text: payload, width: 160, height: 160 });
-  } else {
-    qrBox.textContent = "QR code needs internet (qrcode library did not load).";
-  }
-  openModal("memberModal");
-  try {
-    var detail = await apiRequest("/members/" + member._id);
-    var box = document.getElementById("modalIssued");
-    box.innerHTML = "";
-    if (!detail.issuedBooks.length) {
-      box.innerHTML = "<p style='color: var(--muted);'>None issued right now.</p>";
-    }
-    detail.issuedBooks.forEach(function (i) {
-      var p = document.createElement("p");
-      p.textContent = i.bookTitle + " — due " + shortDate(i.dueDate) +
-        (i.status === "overdue" ? " (Overdue, ₹" + (i.fine || 0) + " fine)" : "");
-      box.appendChild(p);
-    });
-    document.getElementById("modalFines").textContent = "Total fines pending: ₹" + (detail.totalFinePending || 0);
-  } catch (error) {
-    document.getElementById("modalIssued").innerHTML = "<p style='color: var(--red);'>" + error.message + "</p>";
-  }
-}
-
-function editFromModal() {
-  closeModal("memberModal");
-  openEdit(currentMember);
-}
-
-function openEdit(member) {
-  currentMember = member;
-  document.getElementById("editName").value = member.name;
-  document.getElementById("editEmail").value = member.email || "";
-  document.getElementById("editPhone").value = member.phone || "";
-  openModal("editModal");
-}
-
-async function saveEdit() {
-  var update = {
-    name: document.getElementById("editName").value.trim(),
-    email: document.getElementById("editEmail").value.trim(),
-    phone: document.getElementById("editPhone").value.trim()
-  };
-  try {
-    var saved = await apiRequest("/members/" + currentMember._id, { method: "PUT", body: JSON.stringify(update) });
-    allMembers = allMembers.map(function (m) { return m._id === saved._id ? saved : m; });
-    renderMembers(allMembers);
-    closeModal("editModal");
-    showMessage("memberMessage", "Member updated.");
-  } catch (error) {
-    showMessage("memberMessage", error.message, true);
-  }
-}
+start(loadMembers);
