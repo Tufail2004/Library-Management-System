@@ -134,7 +134,7 @@ const reports = {
   },
 };
 reports.collections = { ...reports.transactions, name: "Fine collections" };
-function reportView(kind, categories = [], pending = false) {
+function reportView(kind, { categoryFilter, pending = false } = {}) {
   const spec = reports[kind];
   const finance = kind === "transactions";
   const filters = options([
@@ -150,7 +150,7 @@ function reportView(kind, categories = [], pending = false) {
     filters.append(field("method", "Method", [["", "All methods"], ...methods]));
   if (finance)
     filters.append(
-      field("category", "Category", [["", "All categories"], ...categories], params.get("category")),
+      categoryFilter,
       field("type", "Type", [["", "All"], "Income", "Expense", "Refund"], params.get("type"))
     );
   if (kind === "fines")

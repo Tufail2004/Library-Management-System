@@ -26,5 +26,6 @@ seatEntrySchema.index(
   { unique: true, partialFilterExpression: { member: { $type: "objectId" }, exitTime: null } }
 );
 seatEntrySchema.index({ entryTime: -1 });
+seatEntrySchema.index({ exitTime: 1, entryTime: -1 });
 seatEntrySchema.index({ booking: 1 });
 module.exports = libraryModel("SeatEntry", seatEntrySchema);

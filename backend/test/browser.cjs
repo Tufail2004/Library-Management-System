@@ -161,6 +161,28 @@ isolated(async ({ url, password }) => {
       const file = await downloaded;
       console.log("download", file.suggestedFilename());
     }
+    let releaseSummary, summaryRequest;
+    const summaryPaused = new Promise((resolve) => (releaseSummary = resolve));
+    const pauseSummary = (route) => {
+      summaryRequest = summaryPaused.then(() => route.continue());
+      return summaryRequest;
+    };
+    await page.route(url + "/finance", pauseSummary);
+    try {
+      const transactions = page.waitForRequest(
+        (request) => new URL(request.url()).searchParams.get("kind") === "transactions"
+      );
+      await page.goto(origin + "finance.html?pending=1&category=Book+fines");
+      await click("Transactions");
+      assert.equal(new URL((await transactions).url()).searchParams.get("category"), "Book fines");
+      releaseSummary();
+      await page.waitForSelector('[name=category] option[value="Electricity"]', { state: "attached" });
+      assert.equal(await page.locator("[name=category]").inputValue(), "Book fines");
+    } finally {
+      releaseSummary();
+      await summaryRequest;
+      await page.unroute(url + "/finance", pauseSummary);
+    }
     await page.route("**/reports/dashboard", (route) =>
       route.fulfill({ status: 503, json: { message: "Service unavailable" } })
     );
@@ -181,6 +203,29 @@ isolated(async ({ url, password }) => {
         await page.waitForURL(screen === "register" ? /registered=1/ : /dashboard/);
       }
       await page.waitForSelector("text=Quick actions");
+      if (role === "librarian") {
+        await page.setViewportSize({ width: 1366, height: 900 });
+        const nav = page.getByRole("navigation", { name: "Main navigation" });
+        assert.equal(await nav.getByRole("link", { name: "Finance" }).count(), 0);
+        for (const [name, path] of [
+          ["Books", "books.html"],
+          ["Members", "members.html"],
+          ["Issue & Return", "issue.html"],
+          ["Study centre", "seats.html"],
+          ["Fines & Reports", "fines.html"],
+          ["Settings", "settings.html"],
+        ]) {
+          await nav.getByRole("link", { name, exact: true }).click();
+          await page.waitForURL(origin + path);
+          await page.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
+          await page.locator("main .skeleton").first().waitFor({ state: "detached" });
+          const messages = await page.locator("main .error").allTextContents();
+          assert.deepEqual(messages.filter(Boolean), [], path);
+        }
+        await page.goto(origin + "finance.html");
+        await page.waitForURL(origin + "dashboard.html");
+        await page.waitForSelector("text=Quick actions");
+      }
     }
     console.log("Browser errors", errors);
     assert.equal(errors.length, 0);

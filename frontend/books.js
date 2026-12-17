@@ -177,11 +177,11 @@ function importBooks() {
     )
   );
 }
-async function loadBooks() {
-  const categories = await apiRequest("/books/categories");
+function loadBooks() {
+  const category = field("category", "Category", [["", "All categories"]]);
   const filters = options([
     field("q", "Title, author, ISBN or barcode", "search", params.get("q") || ""),
-    field("category", "Category", [["", "All categories"], ...categories.filter(Boolean)]),
+    category,
     field(
       "stock",
       "Stock",
@@ -229,8 +229,14 @@ async function loadBooks() {
       "No titles found. Add a book or change the filters."
     )
   );
+  apiRequest("/books/categories").then(items => {
+    const select = category.lastChild;
+    for (const item of items)
+      if (item && ![...select.options].some((option) => option.value === item))
+        select.add(new Option(item, item));
+  }).catch(error => toast(error.message, true));
   if (params.has("new")) editBook();
-  if (params.has("id")) await openBook(params.get("id"));
+  if (params.has("id")) openBook(params.get("id")).catch(error => toast(error.message, true));
   return stack(
     horizontal(
       "Catalogue",

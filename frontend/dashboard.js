@@ -63,8 +63,7 @@ function quickActions() {
     ].map(([name, path, symbol], index) => link(name, path, index === 2 ? "btn" : "ghost", symbol))
   );
 }
-async function loadDashboard() {
-  const data = await apiRequest("/reports/dashboard");
+function dashboardReport(data) {
   const { stock, alerts, loans, seats } = data;
   const needs = loans.attention.map((i) =>
     link(
@@ -93,11 +92,6 @@ async function loadDashboard() {
     )
   );
   return stack(
-    horizontal(
-      "Quick actions",
-      link("Analytics", "fines.html?kind=charts", "report-link", "chart-column")
-    ),
-    quickActions(),
     overview(data),
     !stock.titles
       ? card(
@@ -133,4 +127,21 @@ async function loadDashboard() {
     )
   );
 }
-start(loadDashboard);
+function loadDashboard(prepared) {
+  const report = stack();
+  let initial = prepared;
+  render(report, async () => {
+    const request = initial || apiRequest("/reports/dashboard");
+    initial = null;
+    return dashboardReport(await request);
+  });
+  return stack(
+    horizontal(
+      "Quick actions",
+      link("Analytics", "fines.html?kind=charts", "report-link", "chart-column")
+    ),
+    quickActions(),
+    report
+  );
+}
+start(loadDashboard, () => apiRequest("/reports/dashboard"));

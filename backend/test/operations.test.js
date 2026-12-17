@@ -28,6 +28,13 @@ test("settings, payments, refunds, reservations and migration", () =>
     settings.maxBooks = 1;
     await api("/admin/settings", settings, "PUT");
     assert.equal((await api("/seats/map")).freeNow, 19);
+    const { Settings } = require("../models/Operations");
+    const duplicate = { no: 2, label: "Duplicate legacy entry" };
+    await Settings.updateOne({ _id: "library" }, { $push: { seats: duplicate } });
+    const seat = (await api("/seats/map")).chairs.find(({ chairNo }) => chairNo === 2);
+    assert.equal(seat.label, "Lab");
+    assert.equal(seat.status, "Maintenance");
+    await api("/admin/settings", settings, "PUT");
     await api("/admin/settings", { ...settings, days: -1 }, "PUT", 400);
     const member = await api("/members", { name: "Reader", email: "reader@example.org" });
     const other = await api("/members", { name: "Second" });

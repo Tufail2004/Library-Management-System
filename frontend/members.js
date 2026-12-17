@@ -35,7 +35,7 @@ function archiveMember(m) {
     await members.load();
   });
 }
-async function loadMembers() {
+function loadMembers() {
   const filters = options([
     field("q", "Name, member ID, phone or email", "search"),
     field("status", "Membership", [
@@ -68,7 +68,7 @@ async function loadMembers() {
     )
   );
   if (params.has("new")) editMember();
-  if (params.has("id")) await showProfile(params.get("id"));
+  if (params.has("id")) showProfile(params.get("id")).catch(error => toast(error.message, true));
   return stack(
     horizontal(
       "Member directory",

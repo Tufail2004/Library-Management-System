@@ -47,16 +47,15 @@ async function list(model, filter, query, fields, projection = "") {
   const { page, limit, skip } = paging(query);
   const sort = fields.includes(query.sort) ? query.sort : fields[0];
   const order = query.order === "desc" ? -1 : 1;
-  const [items, total] = await Promise.all([
-    model
-      .find(filter, projection)
-      .sort({ [sort]: order, _id: order })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-    model.countDocuments(filter),
-  ]);
-  return query.page ? { items, page, limit, total } : items;
+  const rows = model
+    .find(filter, projection)
+    .sort({ [sort]: order, _id: order })
+    .skip(skip)
+    .limit(limit)
+    .lean();
+  if (!query.page) return rows;
+  const [items, total] = await Promise.all([rows, model.countDocuments(filter)]);
+  return { items, page, limit, total };
 }
 function admin(req) {
   check(req.user.role === "admin", "Administrator access required", 403);

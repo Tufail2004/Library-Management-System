@@ -173,7 +173,7 @@ function scanner(title, onCode, camera = false) {
     const v = version;
     try {
       info.textContent = "Starting camera…";
-      const zxing = (await import("./camera.mjs")).default;
+      const zxing = await import("./camera.mjs");
       if (v !== version || !d.open) return;
       reader = new zxing.BrowserMultiFormatReader(undefined, {
         delayBetweenScanAttempts: 250,

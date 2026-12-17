@@ -149,3 +149,9 @@ git push -u origin library-study-centre
 1. Use staging first with a separate database. Set the backend root to backend, use npm ci and npm start for Render, or use backend/vercel.json for a separate Vercel API project. Configure server secrets, MongoDB access and exact frontend origins. Run the migration manually against the intended database.
 2. For the existing Vercel frontend project use root frontend, build command npm run build, output dist and the static project preset. Check frontend/config.js points at the desired API before building any preview. A non-local preview otherwise targets the existing Render URL.
 3. Deploy matching backend and frontend revisions during the write freeze. In Vercel, select the intended commit under Deployments and deploy or redeploy it. Verify sign-in, protected endpoints, pre-existing data, browser origin permissions, clean URLs and scheduler logs. Reopen access only after the owner has verified staff roles and financial totals.
+
+## Local performance checks
+
+Build the frontend with `npm --prefix frontend run build`. Run `node backend/test/performance.cjs` with Playwright available to Node and `mongod` on PATH. Set `CHROMIUM_PATH` if using an existing Chromium executable. The benchmark starts its own MongoDB replica set and API, and uses port 8080 for the frontend. It prints the median of three runs, with 60 ms simulated browser latency and direct loopback timings for the API. For a baseline, run the same benchmark against a separate checkout and build of the earlier revision.
+
+The existing migration can add indexes for catalogue sorting, expired holds, unread notifications, and open attendance.

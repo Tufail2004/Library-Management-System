@@ -44,6 +44,7 @@ bookSchema.pre("validate", function (next) {
 });
 
 bookSchema.index({ "copies.code": 1 }, { unique: true, sparse: true });
-bookSchema.index({ title: 1 });
+bookSchema.index({ title: 1, _id: 1 });
+bookSchema.index({ "copies.holdUntil": 1 }, { sparse: true });
 bookSchema.index({ availableCopies: 1 });
 module.exports = libraryModel("Book", bookSchema);

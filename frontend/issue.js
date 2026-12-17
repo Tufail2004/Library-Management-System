@@ -177,8 +177,7 @@ function requests() {
               "Confirm",
               async () => {
                 await send("/requests/" + item._id, { approve });
-                await load();
-                await circulation.load();
+                await Promise.all([load(), circulation.load()]);
               }
             );
           }

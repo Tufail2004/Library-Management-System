@@ -12,5 +12,6 @@ const schema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 schema.index({ user: 1, key: 1 }, { unique: true });
+schema.index({ user: 1, read: 1 });
 schema.index({ user: 1, createdAt: -1 });
 module.exports = libraryModel("Notice", schema);

@@ -1,10 +1,19 @@
 const totals = stack();
 const ledger = stack();
-let categories = [];
+const requestedCategory = params.get("category");
+const categoryFilter = field(
+  "category",
+  "Category",
+  [["", "All categories"], ...(requestedCategory ? [requestedCategory] : [])],
+  requestedCategory
+);
 async function financialSummary() {
   await render(totals, async () => {
     const { summary: f, income, expenses } = await apiRequest("/finance");
-    categories = [...income, ...expenses, "Membership fees", "Locker fees", "Book fines"];
+    const select = categoryFilter.lastChild;
+    for (const category of [...income, ...expenses, "Membership fees", "Locker fees", "Book fines"])
+      if (![...select.options].some((option) => option.value === category))
+        select.add(new Option(category, category));
     function add(type) {
       ask(
         "Record " + type.toLowerCase(),
@@ -61,11 +70,11 @@ function showLedger(kind) {
     tabs({ transactions: "Transactions", pending: "Pending payments" }, kind, showLedger)
   );
   if (kind === "pending")
-    ledger.append(reportView("bookings", [], true), reportView("fines", [], true));
-  else ledger.append(reportView("transactions", categories));
+    ledger.append(reportView("bookings", { pending: true }), reportView("fines", { pending: true }));
+  else ledger.append(reportView("transactions", { categoryFilter }));
 }
-start(async () => {
-  await financialSummary();
+start(() => {
   showLedger(params.has("pending") ? "pending" : "transactions");
+  financialSummary();
   return stack(totals, ledger);
 });

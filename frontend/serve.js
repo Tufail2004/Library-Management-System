@@ -15,6 +15,7 @@ require("node:http")
     const type = types[name.split(".").pop()];
     if (!/^[\w-]+\.\w+$/.test(name) || !type || !fs.existsSync("dist/" + name))
       return res.writeHead(404).end();
+    if (/-[a-f0-9]{16}\./.test(name)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.setHeader("Content-Type", type);
     fs.createReadStream("dist/" + name).pipe(res);
   })

@@ -45,7 +45,8 @@ for (const key of ["token", "role", "username", "loggedIn"]) localStorage.remove
 async function apiRequest(path, options = {}) {
   const headers = {};
   if (options.body) headers["Content-Type"] = "application/json";
-  if (sessionStorage.token) headers.Authorization = "Bearer " + sessionStorage.token;
+  const token = sessionStorage.token;
+  if (token) headers.Authorization = "Bearer " + token;
   let response;
   try {
     response = await fetch(API_BASE + path, {
@@ -56,7 +57,7 @@ async function apiRequest(path, options = {}) {
   } catch {
     throw Error("Cannot reach the library server. Check your connection and retry.");
   }
-  if (response.status === 401 && sessionStorage.token && !path.startsWith("/auth/")) signOut();
+  if (response.status === 401 && token && token === sessionStorage.token && !path.startsWith("/auth/")) signOut();
   const data = await response.json().catch(() => null);
   if (!response.ok || !data)
     throw Error(data?.message || "The server could not complete this request. Please retry.");
@@ -242,7 +243,9 @@ function pagination(data, load) {
 async function render(target, load) {
   const id = Symbol();
   target.pending = id;
-  target.replaceChildren(el("div", "skeleton", "Loading…"));
+  const loader = el("div", "skeleton", "Loading…");
+  loader.role = "status";
+  target.replaceChildren(loader);
   try {
     const content = await load();
     if (target.pending === id) target.replaceChildren(content);

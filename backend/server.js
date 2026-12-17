@@ -25,7 +25,7 @@ app.use((req, res, next) => {
     return res.status(403).json({ message: "Origin not allowed" });
   next();
 });
-app.use(cors({ origin: origins }), express.json({ limit: "256kb", strict: true }));
+app.use(cors({ origin: origins, maxAge: 600 }), express.json({ limit: "256kb", strict: true }));
 app.get("/", (req, res) => res.send("Library Management System API is running"));
 app.use("/api", async (req, res, next) => {
   try {

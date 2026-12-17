@@ -154,7 +154,7 @@ async function seatReport(req) {
   };
 }
 async function dashboard(req) {
-  const [stock, alerts, loans, seats, finance] = await Promise.all([
+  const [stock, alerts, loans, seats, finance, requests] = await Promise.all([
     Book.aggregate([
       { $match: visible },
       {
@@ -189,13 +189,14 @@ async function dashboard(req) {
     ]),
     seatSummary(req, false),
     req.user.role === "admin" ? finances(req.settings) : null,
+    require("../models/Request").countDocuments({ status: "Pending", kind: "Renew" }),
   ]);
   return {
     stock: stock[0] || { titles: 0, copies: 0, available: 0, out: 0 },
     alerts,
     loans: {
       ...loans[0],
-      requests: await require("../models/Request").countDocuments({ status: "Pending", kind: "Renew" }),
+      requests,
     },
     seats,
     finance,

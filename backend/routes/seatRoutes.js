@@ -37,19 +37,21 @@ const { visible, eligible } = require("../services/inventory");
 const r = router();
 async function map(s, d = todayDate(s), t = currentLibraryTime(s)) {
   minutes(t);
-  const bookings = await Booking.find({
-    ...current,
-    startDate: { $lte: d },
-    endDate: { $gte: addDays(d, -1) },
-  })
-    .select("-payments -history")
-    .lean();
-  const entries = await Entry.find({
-    exitTime: null,
-    entryTime: { $gte: new Date(Date.now() - 86400000) },
-  })
-    .select("-corrections")
-    .lean();
+  const [bookings, entries] = await Promise.all([
+    Booking.find({
+      ...current,
+      startDate: { $lte: d },
+      endDate: { $gte: addDays(d, -1) },
+    })
+      .select("-payments -history")
+      .lean(),
+    Entry.find({
+      exitTime: null,
+      entryTime: { $gte: new Date(Date.now() - 86400000) },
+    })
+      .select("-corrections")
+      .lean(),
+  ]);
   const slots = new Map(bookings.filter((b) => covers(b, d, t)).map((b) => [b.chairNo, b]));
   const chairs = [];
   const closed =

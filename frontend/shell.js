@@ -52,6 +52,11 @@ function globalSearch() {
   input.oninput = suggest;
   d.oncancel = () => input.blur();
 }
+function libraryLogo() {
+  return settings.logo
+    ? Object.assign(el("img", "cover"), { src: settings.logo, alt: "" })
+    : icon("library");
+}
 function shell() {
   const links = [
         ["dashboard", "Dashboard", "layout-dashboard"],
@@ -103,9 +108,7 @@ function shell() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && document.body.classList.contains("open")) drawer(false);
   });
-  const brand = settings.logo
-    ? Object.assign(el("img", "cover"), { src: settings.logo, alt: "" })
-    : icon("library");
+  const brand = libraryLogo();
   side.append(el("div", "brand", brand, el("span", "", settings.name), close), nav);
   for (const [id, name, symbol] of links) {
     const a = link(el("span", "", name), id + ".html", "", symbol);
@@ -166,7 +169,16 @@ function shell() {
   );
   document.body.prepend(side, shade, header);
   drawer(false);
-  updateBell(bell);
+  nav.addEventListener("click", (event) => {
+    const anchor = event.target.closest("a");
+    if (!anchor || event.defaultPrevented ||
+        event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (anchor.href === location.href) {
+      event.preventDefault();
+      drawer(false);
+    }
+  });
+  queueMicrotask(() => updateBell(bell));
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) location.reload();
   });
@@ -190,8 +202,7 @@ function showNotifications(bell) {
       const data = await apiRequest("/notifications?page=" + page);
       async function mark(id) {
         await send("/notifications/read", { id });
-        await updateBell(bell);
-        await load(page);
+        await Promise.all([updateBell(bell), load(page)]);
       }
       return stack(
         button("Mark all as read", () => mark("all")),
@@ -210,12 +221,15 @@ function showNotifications(bell) {
   }
   load();
 }
-function start(load) {
+function start(load, prepare) {
   if (!sessionStorage.token) return signOut();
   render(main, async () => {
-    me = await apiRequest("/account");
+    const account = apiRequest("/account");
+    const prepared = prepare?.();
+    prepared?.catch(() => {});
+    me = await account;
     settings = me.settings;
     if (!$(".topbar") && !shell()) return el("p", "", "Redirecting…");
-    return load();
+    return load(prepared);
   });
 }

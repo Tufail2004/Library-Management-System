@@ -13,13 +13,9 @@ function personal() {
         "Notification preferences",
         el("p", "muted", "Select the in-app notifications you want to receive."),
         form([grid(...controls)], "Save preferences", async (data) => {
-          me.muted = categories.filter((k) => !data[k]);
-          await send(
-            "/account/preferences",
-            { muted: me.muted },
-            "PUT"
-          );
-          me = await apiRequest("/account");
+          const muted = categories.filter((k) => !data[k]);
+          await send("/account/preferences", { muted }, "PUT");
+          me.muted = muted;
           show("personal");
           toast("Preferences saved.");
         })
@@ -174,7 +170,11 @@ function library() {
           lockerPaise: Math.round(locker * 100),
           holidays: holidayDates.trim().split(/\s+/).filter(Boolean),
         });
-        location.reload();
+        const brand = $(".sidebar .brand");
+        brand.firstElementChild.replaceWith(libraryLogo());
+        brand.querySelector("span").textContent = settings.name;
+        $(".topbar time").textContent = shortDate(new Date());
+        show("library");
       }
     )
   );
