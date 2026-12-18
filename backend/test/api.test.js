@@ -114,11 +114,14 @@ test("isolated MongoDB workflows", () =>
     assert.equal(method.total, 1);
     for (const role of ["admin", "librarian"]) {
       const username = "demo_" + role;
-      const credentials = { username, password, role };
+      const credentials = { username, password: password.slice(0, 5), role };
+      const tooShort = await request("/auth/register", { ...credentials, password: password.slice(0, 4) }, "POST", 400);
+      assert.match(tooShort.message, /at least 5 characters/);
+      await request("/auth/register", { ...credentials, password: "é".repeat(37) }, "POST", 400);
       await request("/auth/register", credentials);
       await request("/auth/register", credentials, "POST", 409);
       await request("/auth/login", { ...credentials, role: role === "admin" ? "librarian" : "admin" }, "POST", 401);
-      token = (await login(username, role)).token;
+      token = (await request("/auth/login", credentials)).token;
       assert.equal((await request("/account")).role, role);
       await request("/reports/dashboard");
       await request("/members/" + a._id, undefined, "GET", 404);

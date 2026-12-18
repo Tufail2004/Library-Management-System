@@ -4,6 +4,7 @@ const cors = require("cors");
 const { staff, admin, wrap } = require("./services/common");
 const connectDB = require("./config/db");
 const app = express();
+const unavailable = { message: "Database or server configuration unavailable" };
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY_HOPS) app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
 const origins = (
@@ -28,13 +29,18 @@ app.use((req, res, next) => {
 app.use(cors({ origin: origins, maxAge: 600 }), express.json({ limit: "256kb", strict: true }));
 app.get("/", (req, res) => res.send("Library Management System API is running"));
 app.use("/api", async (req, res, next) => {
-  try {
-    if (!(process.env.JWT_SECRET?.length >= 32)) throw Error();
-    await connectDB();
-    next();
-  } catch {
-    res.status(503).json({ message: "Database or server configuration unavailable" });
+  if (!(process.env.JWT_SECRET?.length >= 32)) {
+    console.error("[API readiness] ConfigurationError: JWT_SECRET must be at least 32 characters");
+    return res.status(503).json(unavailable);
   }
+
+  try {
+    await connectDB();
+  } catch (error) {
+    console.error(`[API readiness] ${connectDB.describeConnectionError(error)}`);
+    return res.status(503).json(unavailable);
+  }
+  next();
 });
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/cron", require("./routes/cron"));

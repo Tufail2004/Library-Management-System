@@ -47,20 +47,33 @@ async function apiRequest(path, options = {}) {
   if (options.body) headers["Content-Type"] = "application/json";
   const token = sessionStorage.token;
   if (token) headers.Authorization = "Bearer " + token;
+  const signal = AbortSignal.timeout(90000);
+  const timeoutMessage = "The library server took too long to respond. It may still be starting. Wait a moment and retry.";
   let response;
   try {
     response = await fetch(API_BASE + path, {
       ...options,
       headers,
-      signal: AbortSignal.timeout(30000),
+      signal,
     });
   } catch {
-    throw Error("Cannot reach the library server. Check your connection and retry.");
+    throw Error(signal.aborted
+      ? timeoutMessage
+      : "Could not connect to the library API. Check your connection and retry. If this continues, ask your administrator to check the server and its allowed origins.");
   }
   if (response.status === 401 && token && token === sessionStorage.token && !path.startsWith("/auth/")) signOut();
+  if ([502, 503, 504].includes(response.status))
+    throw Error("The library service is temporarily unavailable. Wait a moment and retry.");
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data)
-    throw Error(data?.message || "The server could not complete this request. Please retry.");
+  if (response.ok && signal.aborted) throw Error(timeoutMessage);
+  if (!response.ok || !data) {
+    const statusMessage = {
+      401: path === "/auth/login" ? "Check your username, password and role, then try again." : "Please sign in again.",
+      403: "You do not have permission for this request. Contact your administrator if you need access.",
+      429: "Too many attempts. Wait a few minutes before trying again.",
+    }[response.status];
+    throw Error(data?.message || statusMessage || "The server could not complete this request. Please retry.");
+  }
   return data;
 }
 const send = (path, data = {}, method = "POST") =>

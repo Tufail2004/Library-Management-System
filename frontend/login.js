@@ -17,7 +17,10 @@ const fields = [
 ];
 password.lastChild.autocomplete = registration ? "new-password" : "current-password";
 fields[0].lastChild.autocomplete = "username";
-if (registration) fields.push(el("small", "muted", "Use 10 or more password characters, up to 72 bytes."));
+if (registration) {
+  password.lastChild.minLength = 5;
+  fields.push(el("small", "muted", "Use at least 5 characters and at most 72 UTF-8 bytes."));
+}
 const authForm = form(fields, registration ? "Create account" : "Sign in", async (data) => {
   if (registration) {
     await send("/auth/register", data);

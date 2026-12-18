@@ -24,7 +24,7 @@ r.post("/register", async ({ body }) => {
   const username = str(body.username, 60, true);
   check(!(await User.exists({ username })), "Username already in use", 409);
   return inDemo(async () => {
-    await account({ username, password: body.password }, body.role);
+    await account({ username, password: body.password }, body.role, 5);
     return { message: "Account created. Sign in to continue." };
   });
 });

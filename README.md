@@ -72,7 +72,7 @@ npm --prefix backend run first-admin
 unset FIRST_ADMIN_USERNAME FIRST_ADMIN_PASSWORD
 ~~~
 
-Use 3–60 letters, numbers, dots, dashes or underscores for the username. New passwords require 10 or more characters and at most 72 UTF-8 bytes.
+Use 3–60 letters, numbers, dots, dashes or underscores for the username. First-admin setup, staff account creation in Settings, and password changes require at least 10 characters. The registration page requires at least 5 characters for both roles. All of these flows cap passwords at 72 UTF-8 bytes.
 
 ## Start locally
 

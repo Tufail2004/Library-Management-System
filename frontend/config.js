@@ -3,7 +3,7 @@ const localHost =
 window.API_BASE =
   window.API_BASE ||
   window.LIBRARY_API_URL ||
-  (localHost ? "http://" + location.hostname + ":5000/api" : "https://library-management-system-ojbi.onrender.com/api");
+  (localHost ? "http://" + location.hostname + ":5000/api" : "https://library-management-system-objl.onrender.com/api");
 function setTheme(mode) {
   const dark =
     mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
